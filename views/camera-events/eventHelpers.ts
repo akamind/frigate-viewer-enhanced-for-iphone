@@ -1,6 +1,7 @@
 import {ICameraEvent} from './CameraEvent';
 
-const eventDateStr = (event: ICameraEvent) => {
+type MediaInfo = Pick<ICameraEvent, 'camera' | 'start_time'>;
+const eventDateStr = (event: MediaInfo) => {
   const date = new Date(event.start_time * 1000);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -16,6 +17,6 @@ export const snapshotFilename = (event: ICameraEvent) => {
   return `${event.camera}-${eventDateStr(event)}.jpg`;
 };
 
-export const clipFilename = (event: ICameraEvent) => {
+export const clipFilename = (event: MediaInfo) => {
   return `${event.camera}-${eventDateStr(event)}.mp4`;
 };

@@ -21,7 +21,9 @@ Esta versão do **Frigate Viewer Enhanced for iPhone** aparece no iPhone como **
 
 Ao atualizar este app, mantenha o mesmo identificador e o mesmo time. Instale sobre a versão anterior para preservar as configurações. Para a primeira instalação deste fork, use **Configurações → Servidor → Adicionar servidor**, salve os dados e toque em **Salvar** nas configurações.
 
-Toque na miniatura ou no nome da câmera para ver os eventos. Em **Configurações → Câmeras → Ao tocar na câmera** é possível escolher a prévia. Os botões **Eventos** e **Ao vivo** continuam disponíveis para abrir diretamente cada opção. O menu de reticências mostra o último evento e os atalhos por etiqueta. Os filtros entram em vigor ao tocar em **Aplicar**.
+Toque no vídeo para abrir **Ao vivo**. Deslize sobre a imagem para a direita para entrar em **Eventos** e para a esquerda para entrar em **Gravações**. O nome da câmera abre os eventos. O menu de reticências mostra o último evento e os atalhos por etiqueta. Os filtros entram em vigor ao tocar em **Aplicar**.
+
+Na atualização da 1.0 para a 1.1, recompile o projeto no Xcode para incluir os componentes nativos. Em **Gravações**, escolha um atalho ou informe o início e o fim. Em **Ao vivo**, o botão **PiP** abre uma prévia sem áudio em aparelhos compatíveis. [Ver os controles e como configurar o vídeo](docs/1.1.md#português).
 
 Se houver problemas, entre em **☰ → Diagnóstico do app**. O [guia de diagnóstico](DIAGNOSTICO.md) descreve o registro local, os limites de tempo e o significado dos códigos. Os logs do servidor estão em uma tela separada.
 
@@ -30,9 +32,13 @@ Se houver problemas, entre em **☰ → Diagnóstico do app**. O [guia de diagn�
 - Abra o mesmo clipe que ficava preto, inclusive com rotação automática. Confira imagem, áudio e avanço do tempo. Toque para pausar e retomar. Arraste a barra com o vídeo pausado e confira se continua pausado. Reproduza de novo após o fim.
 - Feche um clipe durante o download e abra outro. Experimente compartilhar o arquivo. Teste também um evento sem clipe e uma falha de conexão. Deve ser possível fechar o player e tentar novamente.
 - Role rapidamente uma câmera com mais de 200 eventos. Confira a sequência de datas e miniaturas. Troque filtros enquanto a rede estiver lenta e puxe para atualizar. Em exibição numérica, um evento de 12 segundos deve mostrar 0:12.
-- O gesto de pinça no vídeo foi retirado no iOS para evitar transformações sobre a superfície do VLC. O zoom de imagens foi preservado.
+- Nos clipes, o gesto de pinça foi retirado no iOS para evitar transformações sobre a superfície do VLC. O zoom de imagens foi preservado.
 
-## Testes da versão de origem deste fork
+## Testes da versão 1.1
+
+Passaram os 137 testes Jest e a verificação de tipos. O simulador reproduziu vídeos de teste em RTSP, WebRTC e MSE, aproveitou a conexão do painel em cada um dos três modos, alternou para JPEG e abriu um MP4 pelo período escolhido sem depender de evento. Também exibiu o aviso para um período vazio. O PiP abriu em um iPhone físico. No simulador sem suporte, o app exibiu o aviso e retomou o vídeo.
+
+## Testes da versão 1.0
 
 Os 44 testes Jest e a verificação de tipos com TypeScript passaram. O CocoaPods instalou 62 dependências. Os testes cobrem a apresentação da tela de carregamento antes da reprodução, o tamanho da janela do VLC, tentativas após falha e mudanças de filtro durante a paginação.
 

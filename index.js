@@ -3,6 +3,7 @@ import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
 import {TopBarButton} from './components/icons/TopBarButton';
 import {Author} from './views/author/Author';
 import {Report} from './views/report/Report';
+import {Recordings} from './views/recordings/Recordings';
 import {CameraEventClip} from './views/camera-event-clip/CameraEventClip';
 import {CameraPreview} from './views/camera-preview/CameraPreview';
 import {CameraEvents} from './views/camera-events/CameraEvents';
@@ -36,6 +37,7 @@ const viewDecorators = [gestureHandlerRootHOC, withTranslations, withRedux];
 
 registerComponent('CamerasList', CamerasList, viewDecorators);
 registerComponent('CameraEvents', CameraEvents, viewDecorators);
+registerComponent('Recordings', Recordings, viewDecorators);
 registerComponent('CameraEventClip', CameraEventClip, viewDecorators);
 registerComponent('CameraPreview', CameraPreview, viewDecorators);
 registerComponent('Storage', Storage, viewDecorators);

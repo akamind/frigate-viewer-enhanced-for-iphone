@@ -1,4 +1,28 @@
 export default {
+  'live.pip': 'Imagem sobre imagem',
+  'live.opening': 'Abrindo janela flutuante…',
+  'live.floating': 'Câmera ao vivo na janela flutuante',
+  'live.silentPreview': 'A janela flutuante usa imagens atualizadas sem som.',
+  'live.resume': 'Voltar ao vídeo ao vivo',
+  'live.unsupported': 'Este aparelho não oferece o modo PiP.',
+  'live.pipError':
+    'Não foi possível abrir a janela flutuante. Confira a conexão da câmera e tente de novo.',
+  'live.pipInterrupted':
+    'A transmissão na janela flutuante foi interrompida. Confira a conexão da câmera e tente de novo.',
+  'camerasList.recordings': 'Gravações',
+  'camerasList.recordingsFor': 'Gravações de {cameraName}',
+  'cameraEvents.clip.noRecording':
+    'Nenhum vídeo salvo nesse período. Tente outro horário ou confira a retenção de gravações no Frigate.',
+  'ui.live': 'Ao vivo',
+  'live.auto': 'Automática',
+  'live.source': 'Conexão nesta sessão',
+  'live.connecting': 'Conectando',
+  'live.fallback': 'Alternativa',
+  'live.mute': 'Silenciar',
+  'live.unmute': 'Ativar som',
+  'live.silent': 'Sem faixa de áudio',
+  'live.expand': 'Tela cheia',
+  'live.restore': 'Exibir controles',
   'ui.access': 'Acesso negado. Verifique a conta ou as permissões.',
   'ui.notFound': 'O servidor não encontrou o recurso solicitado.',
   'ui.serverFailure': 'O servidor não conseguiu concluir a solicitação.',
@@ -7,6 +31,11 @@ export default {
   'ui.vlcFailure': 'O player não conseguiu iniciar a reprodução.',
   'ui.badConnection': 'Não foi possível conectar ao servidor.',
 
+  'camerasList.gesture.tap': 'Toque para ver ao vivo',
+  'camerasList.gesture.guide':
+    'Toque para ver ao vivo. Deslize para a direita para ver eventos ou para a esquerda para ver gravações.',
+  'camerasList.gesture.hint':
+    'Toque duas vezes para ver ao vivo. Use o menu Ações para acessar eventos e gravações.',
   'camerasList.events': 'Eventos',
   'camerasList.live': 'Ao vivo',
   'camerasList.lastEvent': 'Último evento',
@@ -30,6 +59,28 @@ export default {
   'cameraEvents.action.failed': 'Não foi possível concluir a ação.',
   'cameraEvents.photoMissing': 'Imagem indisponível',
   'settings.action.addServer': 'Adicionar servidor',
+  'settings.live.title': 'Ao vivo',
+  'settings.live.mode': 'Conexão',
+  'settings.live.auto': 'Automática',
+  'settings.live.autoHelp':
+    'Com IP local, nome .local ou servidor RTSP próprio, o app começa por RTSP. Nos demais endereços, começa por MSE na conexão do Frigate. JPEG é a última opção.',
+  'settings.live.fallback':
+    'Se a transmissão falhar, o app passa a exibir imagens JPEG.',
+  'settings.live.jpegHelp':
+    'Exibe imagens atualizadas pelo Frigate sem usar o go2rtc.',
+  'settings.live.stream':
+    'O app usa a primeira transmissão ao vivo configurada para a câmera ou o nome dela. MSE é útil com proxy HTTPS.',
+  'settings.live.prepare': 'Preparar vídeo no painel',
+  'settings.live.prepareHelp':
+    'O app se conecta a até 2 câmeras visíveis, sem som, para abrir o vídeo mais rápido. Isso pode consumir mais dados e bateria.',
+  'settings.live.host': 'Servidor RTSP (opcional)',
+  'settings.live.port': 'Porta RTSP',
+  'settings.live.rtspHelp':
+    'Deixe o servidor em branco para usar o endereço do Frigate. A conexão RTSP não usa as credenciais da API do Frigate.',
+  'settings.live.invalidHost':
+    'Informe apenas o nome do servidor ou o IP. Use colchetes para IPv6.',
+  'settings.live.invalidPort':
+    'Informe uma porta de 1 a 65535 ou deixe em branco para usar 8554.',
   'settings.action.removeServer': 'Remover servidor',
   'settings.server.removeConfirm': 'Remover {host} deste app?',
   'settings.server.error.host': 'Informe só o IP ou nome do servidor.',
@@ -67,6 +118,12 @@ export default {
   'api.frigateAuth.wrongCredentials':
     'Erro de autorização, verifique suas credenciais.',
   'api.error.unauthorized': 'Credenciais incorretas ao tentar acessar {url}.',
+  'author.fork.label': 'Fork independente para iPhone',
+  'author.fork.by': 'Mantido por {name}',
+  'author.fork.github': 'Ver o fork no GitHub',
+  'author.fork.changes': 'Novidades desta versão',
+  'author.original.label': 'Projeto original',
+  'author.original.github': 'Repositório original',
   'author.topBar.title': 'Autor',
   'author.info.authorLabel': 'Autor',
   'author.info.contactLabel': 'Contato',
@@ -243,4 +300,39 @@ export default {
   'system.usageChart.usage': 'Uso',
   'system.usageChart.memory': 'Memória',
   'system.cameraInfoChart.usage': 'Uso',
+  'recording.title': 'Gravações',
+  'recording.latest': 'Última gravação disponível',
+  'recording.lookup': 'Buscando a última gravação…',
+  'recording.lastEvent': 'Último evento com vídeo',
+  'recording.none': 'O Frigate não listou gravações desta câmera.',
+  'recording.unavailable':
+    'Não foi possível consultar o arquivo. Você ainda pode escolher o horário.',
+  'recording.noMatch':
+    'O Frigate não listou vídeo nesse horário. Escolha outro período ou tente o download direto.',
+  'recording.tryDirect': 'Tentar download direto',
+  'recording.noVideo': 'Sem vídeo na lista',
+  'recording.retention':
+    'Para ver períodos sem movimento, o Frigate precisa ter mantido a gravação contínua desse horário.',
+  'recording.recent': 'Últimos minutos',
+  'recording.minutes': '{minutes} min',
+  'recording.quick': 'Ver os últimos {minutes} minutos',
+  'recording.custom': 'Escolha o período',
+  'recording.limits': 'Horário local · Até 24 h por consulta',
+  'recording.start': 'Início',
+  'recording.end': 'Fim',
+  'recording.play': 'Reproduzir gravação',
+  'recording.search': 'Ver gravações',
+  'recording.invalid': 'Escolha uma data e hora válidas.',
+  'recording.future': 'Escolha um horário que já passou.',
+  'recording.order': 'O fim precisa ser posterior ao início.',
+  'recording.tooLong': 'Escolha um período de até 24 horas.',
+  'recording.choose': 'Escolha um trecho',
+  'recording.parts':
+    'Cada toque baixa até 5 minutos de vídeo. Você pode tentar reproduzir até os trechos sem confirmação.',
+  'recording.longParts':
+    'Toque para reproduzir até 5 minutos. Para consultar a disponibilidade, selecione um período de até 1 hora.',
+  'recording.checking': 'Verificando…',
+  'recording.found': 'Com gravação',
+  'recording.unknown': 'Sem confirmação',
+  'recording.failed': 'Não foi possível abrir a gravação. Tente novamente.',
 };

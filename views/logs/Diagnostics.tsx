@@ -26,6 +26,7 @@ import {useMenu} from '../menu/menuHelpers';
 import {messages} from '../camera-events/messages';
 
 function explain({code, metrics: {status = 0}}: Diagnostic) {
+  if (code === 'recording.empty') return messages['clip.noRecording'];
   if (status === 401 || status === 403) return ui.access;
   if (status === 404) return ui.notFound;
   if (status >= 500) return ui.serverFailure;
@@ -35,7 +36,7 @@ function explain({code, metrics: {status = 0}}: Diagnostic) {
   if (code.endsWith('.network')) return ui.badConnection;
 }
 
-const filters = ['all', 'errors', 'clip', 'network'] as const;
+const filters = ['all', 'errors', 'clip', 'live', 'network'] as const;
 export const Diagnostics: NavigationFunctionComponent = ({componentId}) => {
   useMenu(componentId, 'diagnostics');
   const {formatMessage: t} = useIntl();
@@ -47,7 +48,8 @@ export const Diagnostics: NavigationFunctionComponent = ({componentId}) => {
       logs
         .filter(({code, level}) => {
           if (filter === 'errors') return level !== 'info';
-          if (filter === 'clip') return code.startsWith('clip.');
+          if (filter === 'live') return code.startsWith('live.');
+          if (filter === 'clip') return /^(clip|recording)\./.test(code);
           if (filter === 'network') return /^(api|auth)\./.test(code);
           return true;
         })

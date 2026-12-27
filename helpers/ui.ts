@@ -15,6 +15,7 @@ export const ui = makeMessages('ui', {
   all: 'All',
   errors: 'Failures',
   clip: 'Clips',
+  live: 'Live',
   diagnostics: 'App diagnostics',
   noLogs: 'No matching entries',
   logNote:

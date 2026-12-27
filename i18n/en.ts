@@ -1,4 +1,29 @@
 export default {
+  'live.pip': 'Picture in Picture',
+  'live.opening': 'Starting Picture in Picture…',
+  'live.floating': 'Live camera in Picture in Picture',
+  'live.silentPreview':
+    'The floating preview uses refreshed images without audio.',
+  'live.resume': 'Return to live video',
+  'live.unsupported': 'Picture in Picture is unavailable on this device.',
+  'live.pipError':
+    'Could not start the floating preview. Check the camera connection and try again.',
+  'live.pipInterrupted':
+    'The floating preview was interrupted. Check the camera connection and try again.',
+  'camerasList.recordings': 'Recordings',
+  'camerasList.recordingsFor': 'Recordings of {cameraName}',
+  'cameraEvents.clip.noRecording':
+    'No saved video was found for this time. Try a different interval or check recording retention in Frigate.',
+  'ui.live': 'Live',
+  'live.auto': 'Automatic',
+  'live.source': 'Connection for this session',
+  'live.connecting': 'Connecting',
+  'live.fallback': 'Fallback',
+  'live.mute': 'Mute',
+  'live.unmute': 'Turn sound on',
+  'live.silent': 'No audio track',
+  'live.expand': 'Full screen',
+  'live.restore': 'Show controls',
   'ui.access': 'Access denied. Check the account or its permissions.',
   'ui.notFound': 'The resource was not found on this server.',
   'ui.serverFailure': 'The server could not complete the request.',
@@ -7,6 +32,11 @@ export default {
   'ui.vlcFailure': 'The player could not start playback.',
   'ui.badConnection': 'Could not reach the server.',
 
+  'camerasList.gesture.tap': 'Tap for live view',
+  'camerasList.gesture.guide':
+    'Tap for live view. Swipe right for events or left for recordings.',
+  'camerasList.gesture.hint':
+    'Double-tap for live view. Use the Actions menu for events and recordings.',
   'camerasList.events': 'Events',
   'camerasList.live': 'Live',
   'camerasList.lastEvent': 'Last event',
@@ -30,6 +60,28 @@ export default {
   'cameraEvents.action.failed': 'Could not complete this action.',
   'cameraEvents.photoMissing': 'Image unavailable',
   'settings.action.addServer': 'Add server',
+  'settings.live.title': 'Live view',
+  'settings.live.mode': 'Connection',
+  'settings.live.auto': 'Automatic',
+  'settings.live.autoHelp':
+    'Automatic starts with RTSP on a local IP, .local name or custom RTSP host. For other addresses it starts with MSE over the Frigate connection. JPEG is the last option.',
+  'settings.live.fallback':
+    'If the stream fails, live view switches to JPEG images.',
+  'settings.live.jpegHelp':
+    'Show updated images from Frigate without using go2rtc.',
+  'settings.live.stream':
+    'The app uses the first live stream configured for the camera or its camera name. MSE is useful with HTTPS proxies.',
+  'settings.live.prepare': 'Prepare video on the dashboard',
+  'settings.live.prepareHelp':
+    'The app connects to up to 2 visible cameras with sound muted so live video opens faster. This may use more data and battery.',
+  'settings.live.host': 'RTSP host (optional)',
+  'settings.live.port': 'RTSP port',
+  'settings.live.rtspHelp':
+    'Leave the host blank to use the Frigate server address. RTSP does not use your Frigate API credentials.',
+  'settings.live.invalidHost':
+    'Enter only a host name or IP address. Put IPv6 addresses in brackets.',
+  'settings.live.invalidPort':
+    'Enter a port from 1 to 65535, or leave it blank for 8554.',
   'settings.action.removeServer': 'Remove server',
   'settings.server.removeConfirm': 'Remove {host} from this app?',
   'settings.server.error.host': 'Enter only an IP address or host name.',
@@ -66,6 +118,12 @@ export default {
   'api.frigateAuth.wrongCredentials':
     'Authorization error, check your credentials.',
   'api.error.unauthorized': 'Wrong credentials when tried to reach {url}',
+  'author.fork.label': 'Independent iPhone fork',
+  'author.fork.by': 'Maintained by {name}',
+  'author.fork.github': 'View fork on GitHub',
+  'author.fork.changes': 'Release notes',
+  'author.original.label': 'Original project',
+  'author.original.github': 'Original repository',
   'author.topBar.title': 'Author',
   'author.info.authorLabel': 'Author',
   'author.info.contactLabel': 'Contact',
@@ -241,4 +299,39 @@ export default {
   'system.usageChart.usage': 'Usage',
   'system.usageChart.memory': 'Memory',
   'system.cameraInfoChart.usage': 'Usage',
+  'recording.title': 'Recordings',
+  'recording.latest': 'Latest recording',
+  'recording.lookup': 'Finding the latest recording…',
+  'recording.lastEvent': 'Latest event with video',
+  'recording.none': 'Frigate listed no recordings for this camera.',
+  'recording.unavailable':
+    'Could not check the archive. You can still select a time.',
+  'recording.noMatch':
+    'No recording listed for this time. Choose another period or try the direct download.',
+  'recording.tryDirect': 'Try direct download',
+  'recording.noVideo': 'No video listed',
+  'recording.retention':
+    'To watch periods without motion, Frigate must have saved and retained continuous video for that time.',
+  'recording.recent': 'Last few minutes',
+  'recording.minutes': '{minutes} min',
+  'recording.quick': 'Watch the last {minutes} minutes',
+  'recording.custom': 'Choose a time range',
+  'recording.limits': 'Local time · Up to 24 hours per search',
+  'recording.start': 'Start',
+  'recording.end': 'End',
+  'recording.play': 'Play recording',
+  'recording.search': 'Show recordings',
+  'recording.invalid': 'Choose a valid date and time.',
+  'recording.future': 'Choose a time in the past.',
+  'recording.order': 'The end time must be after the start time.',
+  'recording.tooLong': 'Choose a period of 24 hours or less.',
+  'recording.choose': 'Choose a clip',
+  'recording.parts':
+    'Each tap downloads up to 5 minutes. You can try any clip, even if its availability is unconfirmed.',
+  'recording.longParts':
+    'Tap to play up to 5 minutes. To check availability, select a period of 1 hour or less.',
+  'recording.checking': 'Checking…',
+  'recording.found': 'Video available',
+  'recording.unknown': 'Unconfirmed',
+  'recording.failed': 'Could not open the recording. Try again.',
 };

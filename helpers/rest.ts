@@ -105,7 +105,9 @@ async function query<T>(
         )
         .join('&')
     : '';
-  const route = endpoint.split('/')[0];
+  const route = /^[^/]+\/recordings(?:\/summary)?$/.test(endpoint)
+    ? 'recordings'
+    : endpoint.split('/')[0];
   const category = ['events', 'config', 'stats', 'recordings', 'logs'].includes(
     route,
   )

@@ -1,6 +1,8 @@
 # What changed on iPhone
 
-[Português](MELHORIAS.md) · [10 screenshots](SCREENSHOTS.md) · [Build guide](BUILD.md) · [Overview](../README.md)
+[Português](MELHORIAS.md) · [Screenshots](SCREENSHOTS.md) · [Build guide](BUILD.md) · [Overview](../README.md)
+
+[Version 1.1](1.1.md#english) adds time-based playback, RTSP, WebRTC, MSE, audio, full screen and PiP. The comparison below documents version 1.0.
 
 This comparison covers [SP engineering's public source from June 8, 2026](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3) and [version 1.0.0 of this fork](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/releases/tag/v1.0.0). The App Store build and other forks may differ.
 

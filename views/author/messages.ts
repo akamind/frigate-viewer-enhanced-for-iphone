@@ -1,12 +1,19 @@
 import {makeMessages} from '../../helpers/locale';
 
 export const messages = makeMessages('author', {
+  'fork.label': 'Independent iPhone fork',
+  'fork.by': 'Maintained by {name}',
+  'fork.github': 'View fork on GitHub',
+  'fork.changes': 'Release notes',
+  'original.label': 'Original project',
+  'original.github': 'Original repository',
   'topBar.title': 'Author',
   'info.authorLabel': 'Author',
   'info.contactLabel': 'Contact',
   'info.opensourceLabel': 'This is open source project.',
   'info.githubLabel': 'See on github',
-  'buyMeCoffee.nonProfitLabel': 'The project was created for learning purposes and I don\'t intend to profit from granting licences.',
+  'buyMeCoffee.nonProfitLabel':
+    "The project was created for learning purposes and I don't intend to profit from granting licences.",
   'buyMeCoffee.doYouLikeLabel': 'Do you like this application',
   'buyMeCoffee.sayThankYouLabel': 'and want to say "thank you"?',
   'buyMeCoffee.buttonText': 'Buy me a coffee',

@@ -20,6 +20,7 @@ jest.mock('react-intl', () => ({
   useIntl: () => ({
     formatMessage: msg => msg,
     formatDate: () => 'Jan 1',
+    formatTime: () => '11:05',
   }),
 }));
 jest.mock('../helpers/locale', () => ({
@@ -57,7 +58,7 @@ const clip = appeared => (
   />
 );
 
-let screen, appear, task;
+let screen, appear, task, fetched;
 const responses = [];
 const player = () => screen.root.findByType('VLCPlayer');
 const control = testID => screen.root.findByProps({testID}).props;
@@ -87,7 +88,8 @@ beforeEach(() => {
     },
   });
   RNFetchBlob.config.mockImplementation(({path}) => ({
-    fetch: () => {
+    fetch: (_, url) => {
+      fetched = url;
       const status = responses.shift() ?? 200;
       task =
         status === 'pending'
@@ -173,13 +175,35 @@ test('resets the download timeout only when bytes increase, even with unknown le
   expect(Navigation.dismissModal).toHaveBeenCalledWith('modal');
 });
 
-test('continuous downloads still have an overall deadline', async () => {
+test.each([
+  ['event clip', renderClip, 180000],
+  ['archive recording', openArchive, 600000],
+])(
+  '%s downloads stop at their total deadline even with progress',
+  async (_, open, deadline) => {
+    responses.push('pending');
+    await open();
+    for (let elapsed = 20000; elapsed < deadline; elapsed += 20000) {
+      advance(20000);
+      act(() => task.report(elapsed, deadline));
+    }
+    advance(19999);
+    expect(task.cancel).not.toHaveBeenCalled();
+    advance(1);
+    expect(task.cancel).toHaveBeenCalledTimes(1);
+    expect(lastLog()).toBe('clip.download.timeout');
+  },
+);
+
+test('archive downloads still stop after 25 seconds without progress', async () => {
   responses.push('pending');
-  await renderClip();
-  for (let i = 1; i <= 9; i++) {
-    act(() => task.report(i, 10));
-    advance(20000);
-  }
+  await openArchive();
+  advance(20000);
+  act(() => task.report(500, 1000));
+  advance(24999);
+  expect(task.cancel).not.toHaveBeenCalled();
+  advance(1);
+  expect(task.cancel).toHaveBeenCalledTimes(1);
   expect(lastLog()).toBe('clip.download.timeout');
 });
 
@@ -235,3 +259,44 @@ test('scrubbing clamps to the track and preserves pause', async () => {
   expect(bar().accessibilityValue.now).toBe(12);
   expect(player().props.paused).toBe(false);
 });
+
+async function openArchive() {
+  await act(async () => {
+    screen = create(
+      <CameraEventClip
+        componentId="archive"
+        appeared={true}
+        recording={{
+          camera: 'Portão A',
+          start_time: 1691234500,
+          end_time: 1691234800,
+        }}
+      />,
+    );
+  });
+}
+
+test('archive playback uses exact seconds and a camera path without a detection ID', async () => {
+  await openArchive();
+  expect(fetched).toBe(
+    'https://camera.test/api/Port%C3%A3o%20A/start/1691234500/end/1691234800/clip.mp4',
+  );
+  layout();
+  expect(player().props.source.uri).toMatch(/^\/cache\/clip-.+\.mp4$/);
+  expect(JSON.stringify(readDiagnostics())).not.toMatch(/Portão|16912345/);
+});
+
+test.each([400, 404])(
+  'missing archive (%i) displays an interval message and permits a retry',
+  async status => {
+    responses.push(status, 200);
+    await openArchive();
+    expect(lastLog()).toBe('recording.empty');
+    expect(screen.root.findAllByType('VLCPlayer')).toHaveLength(0);
+    await act(async () => {
+      control('clip-retry').onPress();
+    });
+    layout();
+    expect(player().props.source.uri).toMatch(/\.mp4$/);
+  },
+);

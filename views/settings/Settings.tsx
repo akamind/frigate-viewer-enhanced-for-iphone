@@ -120,10 +120,12 @@ export const Settings: NavigationFunctionComponent = ({componentId}) => {
               frequency(value) >= 1,
           ),
         numColumns: columnCount,
-        actionWhenPressed: yup
-          .string()
-          .required(required)
-          .oneOf(['events', 'preview'], required),
+        ...(Platform.OS !== 'ios' && {
+          actionWhenPressed: yup
+            .string()
+            .required(required)
+            .oneOf(['events', 'preview'], required),
+        }),
       }),
       events: yup.object({
         numColumns: columnCount,
@@ -324,21 +326,23 @@ export const Settings: NavigationFunctionComponent = ({componentId}) => {
                 setFieldValue('cameras.numColumns', value)
               }
             />
-            <Dropdown
-              label={text('cameras.actionWhenPressed.label')}
-              value={values.cameras.actionWhenPressed}
-              options={[
-                {
-                  value: 'events',
-                  label: text('cameras.actionWhenPressed.option.events'),
-                },
-                {
-                  value: 'preview',
-                  label: text('cameras.actionWhenPressed.option.preview'),
-                },
-              ]}
-              onValueChange={handleChange('cameras.actionWhenPressed')}
-            />
+            {Platform.OS !== 'ios' && (
+              <Dropdown
+                label={text('cameras.actionWhenPressed.label')}
+                value={values.cameras.actionWhenPressed}
+                options={[
+                  {
+                    value: 'events',
+                    label: text('cameras.actionWhenPressed.option.events'),
+                  },
+                  {
+                    value: 'preview',
+                    label: text('cameras.actionWhenPressed.option.preview'),
+                  },
+                ]}
+                onValueChange={handleChange('cameras.actionWhenPressed')}
+              />
+            )}
           </Section>
           <Section header={text('events.header')}>
             <Dropdown

@@ -1,20 +1,18 @@
-import { useCallback } from 'react';
-import { useIntl } from 'react-intl';
-import { Alert, Linking } from 'react-native';
-import { messages } from './messages';
+import {useCallback} from 'react';
+import {useIntl} from 'react-intl';
+import {Alert, Linking} from 'react-native';
+import {messages} from './messages';
 
 export const useOpenLink = () => {
   const intl = useIntl();
-
   return useCallback(
     (url: string) => async () => {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
+      try {
         await Linking.openURL(url);
-      } else {
+      } catch {
         Alert.alert(intl.formatMessage(messages['error.cantOpenLink']));
       }
     },
-    [],
+    [intl],
   );
 };

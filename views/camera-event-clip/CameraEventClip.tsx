@@ -27,16 +27,17 @@ import {useAppSelector} from '../../store/store';
 import {ProgressBar} from './ProgressBar';
 import {VideoHUD} from './VideoHUD';
 import Share from 'react-native-share';
+import type {Recording} from '../recordings/openRecording';
 import {clipFilename} from '../camera-events/eventHelpers';
 import {ICameraEvent} from '../camera-events/CameraEvent';
 import {messages} from '../camera-events/messages';
 import {IconOutline} from '@ant-design/icons-react-native';
 import {Clip, downloadClip} from './downloadClip';
 
-interface ICameraEventClipProps {
-  event: ICameraEvent;
-  appeared: boolean;
-}
+type ICameraEventClipProps = {appeared: boolean} & (
+  | {event: ICameraEvent; recording?: never}
+  | {recording: Recording; event?: never}
+);
 
 interface IVideoPlayerProps {
   path: string;
@@ -242,6 +243,7 @@ const VideoPlayer: FC<IVideoPlayerProps> = ({
 
 type Phase = 'download' | 'layout' | 'vlc' | 'ready';
 type Failure =
+  | 'clip.noRecording'
   | 'clip.downloadError'
   | 'clip.invalid'
   | 'clip.layoutError'
@@ -249,7 +251,9 @@ type Failure =
 
 export const CameraEventClip: NavigationFunctionComponent<
   ICameraEventClipProps
-> = ({event, componentId, appeared}) => {
+> = ({event, recording, componentId, appeared}) => {
+  const media = recording ?? event;
+  const eventId = event?.id;
   const server = useAppSelector(selectServer);
   const intl = useIntl();
   const [file, setFile] = useState<Clip>();
@@ -277,7 +281,7 @@ export const CameraEventClip: NavigationFunctionComponent<
     setPhase('download');
     return downloadClip({
       server,
-      eventId: event.id,
+      ...(recording ? {recording} : {eventId: eventId!}),
       attempt,
       onProgress: setProgress,
       onComplete: clip => {
@@ -286,7 +290,7 @@ export const CameraEventClip: NavigationFunctionComponent<
       },
       onError: setFailure,
     });
-  }, [event.id, server, attempt]);
+  }, [eventId, recording, server, attempt]);
 
   useEffect(() => {
     if (failure || (phase !== 'layout' && phase !== 'vlc')) {
@@ -315,7 +319,7 @@ export const CameraEventClip: NavigationFunctionComponent<
     if (file) {
       Share.open({
         url: file.uri,
-        filename: clipFilename(event),
+        filename: clipFilename(media),
         failOnCancel: false,
       }).catch(err => {
         logDiagnostic('clip.share.error', {}, 'error');
@@ -387,13 +391,13 @@ export const CameraEventClip: NavigationFunctionComponent<
           )}
           <View pointerEvents="none" style={styles.metadata}>
             <Text style={styles.title} numberOfLines={1}>
-              {event.camera}
+              {media.camera}
             </Text>
             <Text
               style={styles.subtitle}
               numberOfLines={1}
               adjustsFontSizeToFit>
-              {intl.formatDate(event.start_time * 1000, {
+              {intl.formatDate(media.start_time * 1000, {
                 day: 'numeric',
                 month: 'short',
                 year: 'numeric',
@@ -401,6 +405,14 @@ export const CameraEventClip: NavigationFunctionComponent<
                 minute: '2-digit',
                 second: '2-digit',
               })}
+              {recording
+                ? ' – ' +
+                  intl.formatTime(recording.end_time * 1000, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })
+                : null}
             </Text>
           </View>
           {file && !failure ? (

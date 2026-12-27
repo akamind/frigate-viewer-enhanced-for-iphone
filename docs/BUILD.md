@@ -32,8 +32,13 @@ Select the **FrigateViewer** scheme. For a simulator, select an iPhone simulator
 
 Keep the same signing team and bundle ID for upgrades. If the development profile expires, build and run again from Xcode. This project includes no signing credentials or preconfigured server. Firebase configuration is unnecessary for the iOS build.
 
+The 1.1 build adds native iOS views and a bundled WebRTC page. Rebuild the iOS target when upgrading from 1.0. [Configure live video and review recordings](1.1.md#english).
+
 ## Quick smoke test
 
-- Tap a camera, switch filters while events load and scroll through several pages. Check timestamps and event order.
+- Swipe left on the video to open **Recordings**. Play the latest available recording. Select 15 minutes and open a slot without an event. Check the time range in the player. Try an empty range too.
+- Tap the video to start **Live**, switch connections, rotate and toggle full screen. Confirm sound on a feed with audio. On a supported iPhone, tap **PiP**, wait for the window, then go Home. Check for changing frames, pause and restore the app.
+
+- Swipe right for **Events**, switch filters while events load and scroll through several pages. Check timestamps and event order.
 - Open a clip, pause, seek, resume, rotate and close the player during a second download. Check that the next playback starts normally.
 - On a test server, simulate an interrupted download. Tap **Try again** once connectivity returns. Look for the failed and successful requests in **App diagnostics**.

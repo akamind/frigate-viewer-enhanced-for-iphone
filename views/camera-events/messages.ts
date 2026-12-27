@@ -11,6 +11,8 @@ export const messages = makeMessages('cameraEvents', {
   'action.unretain': 'Unretain',
   'action.share': 'Share',
   'action.retry': 'Try again',
+  'clip.noRecording':
+    'No saved video was found for this time. Try a different interval or check recording retention in Frigate.',
   'clip.error': 'Unable to play this clip.',
   'share.snapshot.label': 'Snapshot',
   'share.clip.label': 'Clip',

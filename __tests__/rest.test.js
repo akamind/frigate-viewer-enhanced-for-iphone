@@ -90,3 +90,12 @@ test('aborts a stalled request and logs its stage without the error text', async
   });
   expect(diagnosticText(readDiagnostics())).not.toContain('secret');
 });
+
+test('time range checks use a fixed route code without camera names or dates', async () => {
+  global.fetch.mockResolvedValueOnce(response(200, []));
+  await useRest().get(server, 'private%20camera/recordings', {
+    queryParams: {after: '1792000000', before: '1792000600'},
+  });
+  expect(readDiagnostics()[0].code).toBe('api.recordings.GET.http');
+  expect(diagnosticText(readDiagnostics())).not.toMatch(/private|1792000/);
+});

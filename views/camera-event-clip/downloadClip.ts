@@ -7,20 +7,22 @@ import {
   loginToFrigate,
 } from '../../helpers/rest';
 import {Server} from '../../store/settings';
+import {Recording, recordingPath} from '../recordings/openRecording';
 import {clipFile} from './clipFile';
 
 export type Clip = ReturnType<typeof clipFile>;
-type DownloadError = 'clip.downloadError' | 'clip.invalid';
+type DownloadError = 'clip.downloadError' | 'clip.invalid' | 'clip.noRecording';
 
-interface DownloadOptions {
+type DownloadOptions = (
+  | {eventId: string; recording?: never; kind?: 'clip' | 'snapshot'}
+  | {recording: Recording; eventId?: never; kind?: 'clip'}
+) & {
   server: Server;
-  eventId: string;
   attempt: number;
-  kind?: 'clip' | 'snapshot';
   onProgress: (percent: number | undefined) => void;
   onComplete: (file: Clip) => void;
   onError: (error: DownloadError) => void;
-}
+};
 
 const removeFile = (path: string) =>
   RNFetchBlob.fs.unlink(path).catch(() => {});
@@ -48,6 +50,7 @@ async function hasMediaHeader(path: string, snapshot: boolean) {
 export function downloadClip({
   server,
   eventId,
+  recording,
   attempt,
   kind = 'clip',
   onProgress,
@@ -57,9 +60,10 @@ export function downloadClip({
   const snapshot = kind === 'snapshot';
   const category = snapshot ? 'share' : 'clip';
   const resource = snapshot ? 'snapshot.jpg?bbox=1' : 'clip.mp4';
-  const url = `${buildServerApiUrl(server)}/events/${encodeURIComponent(
-    eventId,
-  )}/${resource}`;
+  const endpoint = recording
+    ? recordingPath(recording)
+    : `events/${encodeURIComponent(eventId)}/${resource}`;
+  const url = `${buildServerApiUrl(server)}/${endpoint}`;
   // The library's default temporary directory is Documents on iOS.
   const token = Date.now() + '-' + Math.random().toString(36).slice(2);
   const path = `${RNFetchBlob.fs.dirs.CacheDir}/${kind}-${token}.${
@@ -91,7 +95,7 @@ export function downloadClip({
       onError('clip.downloadError');
     }
   };
-  const totalTimer = setTimeout(timeout, 180000);
+  const totalTimer = setTimeout(timeout, (recording ? 10 : 3) * 60000);
   const resetIdleTimer = () => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(timeout, 25000);
@@ -132,6 +136,12 @@ export function downloadClip({
           context(),
           status >= 400 ? 'error' : 'info',
         );
+        if (recording && (status === 400 || status === 404)) {
+          logDiagnostic('recording.empty', {status}, 'warn');
+          cleanup();
+          onError('clip.noRecording');
+          return;
+        }
         if (status === 401 && server.auth === 'frigate' && retry === 0) {
           resetIdleTimer();
           logDiagnostic(category + '.login');

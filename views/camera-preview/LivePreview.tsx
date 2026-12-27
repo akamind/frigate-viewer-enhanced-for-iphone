@@ -35,7 +35,10 @@ const styles = StyleSheet.create({
   retryText: {fontSize: 16, fontWeight: '600', color: '#071621'},
 });
 
-export const LivePreview: FC<{cameraName: string}> = ({cameraName}) => {
+export const LivePreview: FC<{cameraName: string; onReady?: () => void}> = ({
+  cameraName,
+  onReady,
+}) => {
   const server = useAppSelector(selectServer);
   const intl = useIntl();
   const [frame, setFrame] = useState<ImageProps>();
@@ -92,6 +95,7 @@ export const LivePreview: FC<{cameraName: string}> = ({cameraName}) => {
           clearTimeout(timer);
           if (first) {
             first = false;
+            onReady?.();
             logDiagnostic('live.ready', {elapsedMs: Date.now() - started});
             setStatus('ready');
           }
@@ -120,7 +124,7 @@ export const LivePreview: FC<{cameraName: string}> = ({cameraName}) => {
       active = false;
       clearTimeout(timer);
     };
-  }, [attempt, cameraName, server]);
+  }, [attempt, cameraName, server, onReady]);
 
   return (
     <View style={styles.area}>

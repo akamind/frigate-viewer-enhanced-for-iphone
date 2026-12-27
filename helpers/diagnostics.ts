@@ -64,7 +64,24 @@ const known = new Set([
   'share.clip',
   'share.snapshot',
   'share.open.error',
+  'cameras.tap.recordings',
+  'recording.open',
+  'recording.empty',
+  'recording.latest',
+  'recording.no_archive',
+  'recording.segments',
+  'recording.check_failed',
+  'recording.event',
+  'live.pip.open',
+  'live.pip.started',
+  'live.pip.stopped',
+  'live.pip.error',
+  'live.pip.unsupported',
+  'live.mse.retry',
   'live.open',
+  'live.fallback',
+  'live.mute',
+  'live.unmute',
   'live.login',
   'live.error',
   'live.timeout',
@@ -76,6 +93,9 @@ const known = new Set([
 ]);
 const allowed = (code: string) =>
   known.has(code) ||
+  /^live\.(rtsp|webrtc|mse)\.(start|prepare|socket|negotiated|unsupported|reused|ready|timeout|error|ended)$/.test(
+    code,
+  ) ||
   /^menu\.(camerasList|cameraEvents|retained|storage|system|logs|diagnostics|settings|author|report)$/.test(
     code,
   ) ||

@@ -1,0 +1,152 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">
+<style>
+  html, body, video { width:100%; height:100%; padding:0; margin:0; background:#000; }
+  video { display:block; object-fit:contain; pointer-events:none; }
+</style>
+<video id="feed" autoplay playsinline muted></video>
+<script>
+'use strict';
+// Only this bundled page runs in WebKit. The native transport owns the
+// authenticated WebSocket. Media is receive-only and never asks for devices.
+const useMSE = false;
+const video = document.querySelector('video');
+const post = (type, value) => window.webkit.messageHandlers.live.postMessage({type, value});
+let pc, timer, source, buffer, audio = false, running = true, lastReport = -Infinity;
+function stop() {
+  running = false;
+  clearInterval(timer);
+  if (pc) pc.close();
+  video.pause();
+  video.srcObject = null;
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.removeAttribute('src');
+  buffer = source = null;
+}
+function fail() {
+  if (running) post('error', '');
+  stop();
+}
+function frame() {
+  if (!running) return;
+  const now = performance.now();
+  if (video.videoWidth && video.videoHeight && now - lastReport > 750) {
+    const audible = useMSE ? audio : video.srcObject.getAudioTracks()
+      .some(track => track.readyState === 'live' && !track.muted);
+    post('frame', audible);
+    lastReport = now;
+  }
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
+}
+function setMuted(muted) {
+  video.muted = muted;
+  if (video.srcObject || video.src) video.play().catch(fail);
+}
+const remoteICE = [], localICE = [];
+let offered = false, answered = false;
+async function start() {
+  const stream = new MediaStream();
+  pc = new RTCPeerConnection({iceServers: [], bundlePolicy: 'max-bundle'});
+  pc.onicecandidate = ({candidate}) => {
+    if (!candidate || !running) return;
+    if (offered) post('webrtc/candidate', candidate.candidate);
+    else localICE.push(candidate.candidate);
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') fail();
+  };
+  pc.ontrack = ({track}) => {
+    if (!running) return;
+    stream.addTrack(track);
+    if (track.kind === 'video') {
+      track.onended = fail;
+      video.srcObject = stream;
+      video.play().catch(fail);
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
+      else {
+        let decoded = 0;
+        timer = setInterval(() => {
+          const count = video.getVideoPlaybackQuality().totalVideoFrames;
+          if (count > decoded) frame();
+          decoded = count;
+        }, 1000);
+      }
+    }
+  };
+  pc.addTransceiver('video', {direction:'recvonly'});
+  pc.addTransceiver('audio', {direction:'recvonly'});
+  await pc.setLocalDescription(await pc.createOffer());
+  if (!running) return;
+  post('webrtc/offer', pc.localDescription.sdp);
+  offered = true;
+  for (const candidate of localICE.splice(0)) post('webrtc/candidate', candidate);
+}
+// go2rtc multiplexes the media in the same WebSocket as the negotiation.
+function startMSE() {
+  const Source = window.ManagedMediaSource || window.MediaSource;
+  if (!Source) return post('unsupported', '');
+  const codecs = ['avc1.640029', 'avc1.640033', 'hvc1.1.6.L153.B0',
+    'mp4a.40.2', 'mp4a.40.5', 'flac', 'opus'].filter(codec =>
+      Source.isTypeSupported('video/mp4; codecs="' + codec + '"'));
+  if (!codecs.some(c => /^(avc1|hvc1)/.test(c))) return post('unsupported', '');
+  video.disableRemotePlayback = true;
+  source = new Source();
+  source.addEventListener('sourceopen', () => post('mse', codecs.join(',')), {once:true});
+  if (window.ManagedMediaSource) video.srcObject = source;
+  else video.src = URL.createObjectURL(source);
+  video.play().catch(fail);
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
+  else video.ontimeupdate = frame;
+}
+function updateBuffer(change) {
+  return new Promise((resolve, reject) => {
+    buffer.addEventListener('updateend', resolve, {once:true});
+    change();
+  });
+}
+async function appendFragment(value) {
+  if (!buffer || !value) throw new Error('Missing media fragment');
+  let bytes;
+  if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(value);
+  else {
+    const raw = atob(value);
+    bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  }
+  await updateBuffer(() => buffer.appendBuffer(bytes));
+  if (!running || !buffer.buffered.length) return;
+  const ranges = buffer.buffered;
+  const last = ranges.length - 1;
+  const end = ranges.end(last);
+  if (end - video.currentTime > 3 || video.currentTime < ranges.start(last) - 0.1)
+    video.currentTime = Math.max(ranges.start(last), end - 0.5);
+  if (video.currentTime - ranges.start(0) > 8)
+    await updateBuffer(() => buffer.remove(0, video.currentTime - 4));
+}
+async function receive(type, value) {
+  if (!running) return;
+  if (type === 'mse') {
+    if (!/^video\/mp4/i.test(value)) throw new Error('Unsupported media');
+    buffer = source.addSourceBuffer(value);
+    buffer.onerror = fail;
+    source.duration = Infinity;
+    audio = /mp4a|flac|opus|alac/i.test(value);
+  } else if (type === 'fragment') {
+    await appendFragment(value);
+  } else if (type === 'webrtc/answer') {
+    await pc.setRemoteDescription({type:'answer', sdp:value});
+    answered = true;
+    for (const candidate of remoteICE.splice(0)) pc.addIceCandidate(candidate).catch(() => {});
+  } else if (type === 'webrtc/candidate' && value) {
+    const candidate = {candidate:value, sdpMid:'0'};
+    if (answered) pc.addIceCandidate(candidate).catch(() => {});
+    else remoteICE.push(candidate);
+  }
+}
+video.onerror = fail;
+window.addEventListener('pagehide', stop);
+if (useMSE) { try { startMSE(); } catch { fail(); } }
+else start().catch(fail);
+</script>

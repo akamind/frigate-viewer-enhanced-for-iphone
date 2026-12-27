@@ -1,7 +1,7 @@
 import {Formik} from 'formik';
 import React, {useMemo} from 'react';
 import {useIntl} from 'react-intl';
-import {Keyboard, Pressable, Text} from 'react-native';
+import {Keyboard, Platform, Pressable, Text} from 'react-native';
 import {Navigation, NavigationFunctionComponent} from 'react-native-navigation';
 import * as yup from 'yup';
 import {Dropdown} from '../../components/forms/Dropdown';
@@ -12,13 +12,22 @@ import {Section} from '../../components/forms/Section';
 import {emptyServer, Server} from '../../store/settings';
 import {messages} from './messages';
 import {useStyles} from '../../helpers/colors';
+import {
+  LiveSettingsSection,
+  liveFields,
+  liveSchema,
+  saveLive,
+} from './LiveSettings';
 
 interface ServerProps {
   server?: Server;
   onSubmit: (server: Server) => void;
 }
 
-type ServerFields = Omit<Server, 'port'> & {port: string};
+type ServerFields = Omit<Server, 'port' | 'live'> & {
+  port: string;
+  live: ReturnType<typeof liveFields>;
+};
 
 export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
   componentId,
@@ -44,6 +53,7 @@ export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
       defaultMessage: 'Enter a port from 1 to 65535, or leave it empty.',
     });
     return yup.object({
+      ...(Platform.OS === 'ios' ? {live: liveSchema(intl)} : {}),
       protocol: yup
         .string()
         .required(required)
@@ -101,9 +111,10 @@ export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
     return Navigation.dismissModal(componentId);
   };
 
-  const save = (fields: ServerFields) => {
+  const save = ({live, ...fields}: ServerFields) => {
     onSubmit({
       ...fields,
+      live: Platform.OS === 'ios' ? saveLive(live, initial.live) : initial.live,
       host: fields.host.trim(),
       // buildServerUrl omits the port when the protocol default is requested.
       port: Number(fields.port),
@@ -129,6 +140,7 @@ export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
     <Formik<ServerFields>
       initialValues={{
         ...initial,
+        live: liveFields(initial.live),
         port: initial.port ? String(initial.port) : '',
         path: initial.path ?? '',
         credentials: initial.credentials ?? emptyServer().credentials,
@@ -212,6 +224,7 @@ export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
                   Keyboard.dismiss();
                   setValues({
                     ...emptyServer(),
+                    live: liveFields(),
                     host: 'demo.frigate.video',
                     port: '',
                   });
@@ -272,6 +285,7 @@ export const ServerForm: NavigationFunctionComponent<ServerProps> = ({
               </>
             )}
           </Section>
+          {Platform.OS === 'ios' && <LiveSettingsSection />}
         </FormScreen>
       )}
     </Formik>

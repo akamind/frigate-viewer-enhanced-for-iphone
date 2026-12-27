@@ -115,6 +115,8 @@ test('live preview requests one frame at a time and stops when hidden', async ()
   expect(frame().source.uri).not.toBe(first.source.uri);
   act(() => visibility.componentDidDisappear());
   expect(screen.root.findAllByType('Preview')).toHaveLength(0);
+  act(() => visibility.componentDidAppear());
+  expect(screen.root.findAllByType('Preview')).toHaveLength(1);
   await act(async () => press('live-close'));
   expect(Navigation.dismissModal).toHaveBeenCalledWith('camera');
 });

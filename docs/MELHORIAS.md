@@ -1,6 +1,8 @@
 # O que mudou no iPhone
 
-[English](CHANGES.md) · [10 capturas de tela](SCREENSHOTS.md) · [Instalação](../INSTALAR-iPhone.md) · [Voltar](../README.pt-BR.md)
+[English](CHANGES.md) · [Capturas de tela](SCREENSHOTS.md) · [Instalação](../INSTALAR-iPhone.md) · [Voltar](../README.pt-BR.md)
+
+A [versão 1.1](1.1.md#português) acrescenta gravações por horário, RTSP, WebRTC, MSE, áudio, tela cheia e PiP. A comparação abaixo documenta a versão 1.0.
 
 A comparação usa o [código público de SP engineering de 8 de junho de 2026](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3) e a [versão 1.0.0 deste fork](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/releases/tag/v1.0.0). A versão da App Store e os outros forks podem ter mudanças próprias.
 

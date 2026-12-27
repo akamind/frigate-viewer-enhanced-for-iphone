@@ -51,6 +51,19 @@ export interface Credentials {
   password: string;
 }
 
+export interface LiveSettings {
+  mode: 'auto' | 'rtsp' | 'webrtc' | 'mse' | 'jpeg';
+  rtspPort: number;
+  rtspHost?: string;
+  prepare?: boolean;
+}
+
+export const DEFAULT_LIVE: LiveSettings = {
+  mode: 'auto',
+  rtspPort: 8554,
+  prepare: true,
+};
+
 export interface Server {
   protocol: 'http' | 'https';
   host: string;
@@ -58,6 +71,7 @@ export interface Server {
   path: string;
   auth: 'basic' | 'frigate' | 'none';
   credentials: Credentials;
+  live?: LiveSettings;
 }
 
 export interface ISettings {
