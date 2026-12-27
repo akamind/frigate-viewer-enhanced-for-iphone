@@ -4,25 +4,40 @@
 
 [Português do Brasil](README.pt-BR.md) · [Screenshots](docs/SCREENSHOTS.md) · [What's new in 1.1](docs/1.1.md) · [Compared with upstream](docs/CHANGES.md) · [iPhone setup](#build-for-iphone) · [Troubleshooting](#when-a-clip-wont-play) · [Privacy](PRIVACY-POLICY.md)
 
-Watch your [Frigate NVR](https://frigate.video/) cameras live and review video by time, even when there was no event. This independent fork of [Viewer for Frigate](https://github.com/sp-engineering/frigate-viewer) installs on iPhone as **Frigate Local**.
+Watch your [Frigate NVR](https://frigate.video/) cameras on iPhone with **RTSP over TCP, WebRTC or MSE**. Listen to live audio, keep a silent preview open in **Picture in Picture**, or search recordings by time without an event. This independent fork of [Viewer for Frigate](https://github.com/sp-engineering/frigate-viewer) installs as **Frigate Local**.
 
-| Cameras | Choose a period | Select a clip | Live view |
+| Cameras | Choose a period | Select a clip | RTSP live view |
 | :---: | :---: | :---: | :---: |
 | [![Camera and gesture guide](docs/screenshots/cameras.png)](docs/screenshots/cameras.png) | [![Quick ranges and custom dates](docs/screenshots/period.png)](docs/screenshots/period.png) | [![Five-minute slots](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![RTSP with audio and PiP controls](docs/screenshots/live.png)](docs/screenshots/live.png) |
 
 *Brazilian Portuguese on the iPhone simulator with synthetic video and events.* [See the full gallery](docs/SCREENSHOTS.md).
 
+## What this fork adds on iPhone
+
+The [original iOS project](https://github.com/sp-engineering/frigate-viewer/blob/0aa7954f79c700c71a7399606030fce51df851b3/README.md#platforms) used refreshed JPEGs for live view. Version 1.1 keeps JPEG available and adds three ways to stream video with audio when the camera provides it.
+
+| Live mode | When to use it |
+| --- | --- |
+| [**RTSP**](docs/screenshots/live.png) | Your iPhone can reach the go2rtc restream on a local network or VPN. Set a separate RTSP host and TCP port if needed. The default port is **8554**. |
+| [**WebRTC**](docs/screenshots/webrtc.png) | Your iPhone can reach the media address that go2rtc advertises. |
+| [**MSE**](docs/screenshots/mse.png) | You access Frigate through an HTTPS domain, proxy or tunnel that supports WebSockets. Requires iOS 17.1 or later and a compatible codec. |
+| [**JPEG**](docs/screenshots/jpeg.png) | Use refreshed images without sound. The app also falls back to JPEG if streaming fails. |
+
+**Automatic** tries RTSP first for local IPs, `.local` names or a custom RTSP host. For other domains it tries MSE first. Save a choice under **Settings → Server → Live view → Connection**, or tap the connection name in **Live** to switch just for that session.
+
+The dashboard can prepare **up to two visible cameras** with sound muted. A badge shows which stream is ready. Tap the video to reuse that connection, or turn off **Prepare video on the dashboard** to save data and battery.
+
+[Compare the original with 1.1](docs/CHANGES.md) · [Connection order and setup](docs/1.1.md#watch-live)
+
 ## Choose what to watch
 
 - **Swipe right →** on the video to open **Events**, or tap the camera name.
 - **Swipe left ←** for **Recordings**. Open the latest available recording, choose the last 5, 15, 30 or 60 minutes or set a period up to 24 hours. Review one five-minute slot at a time. Quiet periods require continuous footage that Frigate has retained.
-- **Tap the video** to open **Live** with RTSP, WebRTC, MSE or JPEG. Use the audio and full-screen controls or tap **PiP** for a silent floating preview on supported devices. The dashboard prepares up to two visible cameras and hands an open connection to the live player.
+- **Tap the video** to open **Live**. Turn on sound, switch to full screen or tap **PiP** for a floating preview on supported iPhones. PiP uses refreshed JPEGs without sound.
 
 [Set up live video and review a recording by time](docs/1.1.md#english)
 
-## What changed from the original repository
-
-Compared with [public master at 0aa7954](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3). [See the full comparison](docs/CHANGES.md).
+## Other improvements over the original
 
 - **Camera navigation.** One gesture guide above the list keeps the video area clear. VoiceOver exposes the camera actions too.
 - **Event history.** Scrolling through long lists skips duplicate IDs. Changing filters discards responses from the previous query.
