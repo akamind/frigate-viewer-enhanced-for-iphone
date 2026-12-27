@@ -1,0 +1,39 @@
+# Build Frigate Viewer Enhanced for iPhone
+
+[Português](../INSTALAR-iPhone.md) · [Overview](../README.md)
+
+Use a Mac with Xcode and iOS platform support. Open Xcode once to finish its first-run setup. For a physical device, add your Apple account under **Xcode → Settings → Apple Accounts**. You also need Git, Node.js 18 or newer, npm, Ruby and Bundler.
+
+## Install dependencies
+
+In a fresh checkout, open Terminal at the project root. The one-command setup is `zsh ./Preparar-iPhone.command`. It checks the toolchain, installs missing dependencies, runs the tests and opens Xcode. The prompts are in Portuguese. For manual setup, run the following commands instead.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf \
+  GIT_CONFIG_VALUE_0=ssh://git@github.com/ npm ci --no-fund --no-audit
+npm test -- --runInBand --watchman=false
+./node_modules/.bin/tsc --noEmit
+bundle install
+(cd ios && bundle exec ruby -rbundler/setup -rlogger -S pod install)
+open ios/FrigateViewer.xcworkspace
+```
+
+The Git configuration applies only to the install command. It downloads the public charts dependency over HTTPS without requiring an SSH key. The Ruby command loads the logger before CocoaPods.
+
+## Run the app
+
+Select the **FrigateViewer** scheme. For a simulator, select an iPhone simulator and run. For a physical iPhone with iOS 15 or newer, follow these steps.
+
+1. Select the **FrigateViewer** project, then the **FrigateViewer** application target. Open **Signing & Capabilities**.
+2. Enable automatic signing and choose your team. Replace the example bundle ID with a unique identifier you control. Keep your team and identifier local to your checkout.
+3. Connect and unlock the iPhone, confirm trust and enable Developer Mode if iOS requests it. Choose the device as the run destination and press **⌘R**. The shared scheme runs Release with an embedded JavaScript bundle.
+4. Open **Frigate Local** and allow local network access if needed. Add your Frigate server and save your settings.
+
+Keep the same signing team and bundle ID for upgrades. If the development profile expires, build and run again from Xcode. This project includes no signing credentials or preconfigured server. Firebase configuration is unnecessary for the iOS build.
+
+## Quick smoke test
+
+- Tap a camera, switch filters while events load and scroll through several pages. Check timestamps and event order.
+- Open a clip, pause, seek, resume, rotate and close the player during a second download. Check that the next playback starts normally.
+- On a test server, simulate an interrupted download. Tap **Try again** once connectivity returns. Look for the failed and successful requests in **App diagnostics**.
