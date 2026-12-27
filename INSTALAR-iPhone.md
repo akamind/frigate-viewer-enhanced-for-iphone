@@ -1,6 +1,6 @@
 # Frigate Local para iPhone
 
-Esta versão do **Frigate Viewer Enhanced** aparece no iPhone como **Frigate Local**. A base é o [código público de 8 de junho de 2026](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3). Recursos de versões posteriores da App Store podem faltar. Configure seu servidor no primeiro uso.
+Esta versão do **Frigate Viewer Enhanced for iPhone** aparece no iPhone como **Frigate Local**. A base é o [código público de 8 de junho de 2026](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3). Recursos de versões posteriores da App Store podem faltar. Configure seu servidor no primeiro uso.
 
 ## Instalar
 

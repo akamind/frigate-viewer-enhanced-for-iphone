@@ -1,4 +1,4 @@
-# Frigate Viewer Enhanced changes
+# Frigate Viewer Enhanced for iPhone changes
 
 ## 1.0.0 — December 27, 2026
 

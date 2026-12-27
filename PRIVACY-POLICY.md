@@ -1,4 +1,4 @@
-# Data handling in Frigate Viewer Enhanced
+# Data handling in Frigate Viewer Enhanced for iPhone
 
 This note covers the public source of this independent fork as of December 27, 2026. See the [original project's policy](https://github.com/sp-engineering/frigate-viewer/blob/0aa7954f79c700c71a7399606030fce51df851b3/PRIVACY-POLICY.md) for its own description.
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Please use the [issue tracker](https://github.com/akamind/frigate-viewer-enhanced/issues) for problems with Frigate Viewer Enhanced. Include the installed version or commit, OS and Frigate versions, steps to reproduce, expected behavior and what happened. For playback issues, mention the last relevant [diagnostic code](docs/DIAGNOSTICS.md).
+Please use the [issue tracker](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/issues) for problems with Frigate Viewer Enhanced for iPhone. Include the installed version or commit, OS and Frigate versions, steps to reproduce, expected behavior and what happened. For playback issues, mention the last relevant [diagnostic code](docs/DIAGNOSTICS.md).
 
 Keep account data, addresses, credentials, camera images and signing files private. Reproduce issues with synthetic events and clips when possible.
 
