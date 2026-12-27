@@ -1,6 +1,6 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import {RootState} from './store';
-import {NativeModules} from 'react-native';
+import {NativeModules, Platform} from 'react-native';
 
 /**
  * STORE MODEL
@@ -101,10 +101,10 @@ export const initialSettings: ISettings = {
   servers: [],
   app: {
     colorScheme: 'auto',
-    sendCrashReports: true,
+    sendCrashReports: Platform.OS !== 'ios',
   },
   locale: {
-    region: NativeModules.I18nManager.localeIdentifier,
+    region: NativeModules.I18nManager?.localeIdentifier || 'pt_BR',
     datesDisplay: 'descriptive',
   },
   cameras: {

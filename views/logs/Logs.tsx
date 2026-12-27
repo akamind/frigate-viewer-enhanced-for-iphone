@@ -1,110 +1,139 @@
-import {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {useIntl} from 'react-intl';
-import {Text} from 'react-native';
-import {Navigation, NavigationFunctionComponent} from 'react-native-navigation';
-import {
-  LoaderScreen,
-  TabController,
-  TabControllerItemProps,
-  View,
-} from 'react-native-ui-lib';
-import {messages} from './messages';
-import {menuButton, useMenu} from '../menu/menuHelpers';
-import {useAppSelector} from '../../store/store';
-import {selectServer} from '../../store/settings';
-import {Log, LogPreview} from './LogPreview';
-import {refreshButton} from '../../helpers/buttonts';
-import {useTheme, useStyles} from '../../helpers/colors';
+import {Pressable, Text, View} from 'react-native';
+import {NavigationFunctionComponent} from 'react-native-navigation';
+import {LoadError, Screen} from '../../components/Screen';
+import {useStyles} from '../../helpers/colors';
+import {logDiagnostic} from '../../helpers/diagnostics';
 import {useRest} from '../../helpers/rest';
-const {TabBar, TabPage} = TabController;
+import {selectServer} from '../../store/settings';
+import {useAppSelector} from '../../store/store';
+import {useMenu} from '../menu/menuHelpers';
+import {LogPreview} from './LogPreview';
+import {messages} from './messages';
+
+const services = ['frigate', 'go2rtc', 'nginx'];
+const maxLines = 500;
+
+// LogPreview renders an inverted FlatList. Walk backwards so large logs do not
+// allocate an array of every line just to show the most recent ones.
+function latestLines(text: string) {
+  if (typeof text !== 'string' || /^\s*<(?:!doctype|html)/i.test(text)) {
+    throw new Error('Invalid log response');
+  }
+  if (/^\s*\{\s*"(?:totalLines|lines)"/.test(text)) {
+    const {lines} = JSON.parse(text);
+    if (
+      !Array.isArray(lines) ||
+      !lines.every(line => typeof line === 'string')
+    ) {
+      throw new Error('Invalid log lines');
+    }
+    return lines.slice(-maxLines).reverse() as string[];
+  }
+  const lines: string[] = [];
+  let end = text.length;
+  while (end > 0 && lines.length < maxLines) {
+    const start = text.lastIndexOf('\n', end - 1) + 1;
+    const line = text.slice(start, end).replace(/\r$/, '');
+    if (line.length) {
+      lines.push(line);
+    }
+    end = start - 1;
+  }
+  return lines;
+}
 
 export const Logs: NavigationFunctionComponent = ({componentId}) => {
-  const styles = useStyles(({theme}) => ({
-    noLogs: {
-      padding: 20,
-      color: theme.text,
-      textAlign: 'center',
-    },
-  }));
-  const theme = useTheme();
-
   useMenu(componentId, 'logs');
-  const [logs, setLogs] = useState<Log[]>([]);
-  const [loading, setLoading] = useState(true);
-  const server = useAppSelector(selectServer);
   const intl = useIntl();
+  const server = useAppSelector(selectServer);
   const {get} = useRest();
+  const [service, setService] = useState(services[0]);
+  const [lines, setLines] = useState<string[]>();
+  const [loading, setLoading] = useState(true);
+  const [refreshId, setRefreshId] = useState(0);
+  const refresh = () => setRefreshId(previous => previous + 1);
+  const styles = useStyles(({theme}) => ({
+    tabs: {flexDirection: 'row', gap: 8, padding: 12},
+    tab: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.surface,
+    },
+    active: {backgroundColor: theme.link},
+    tabText: {color: theme.text, fontSize: 15, fontWeight: '600'},
+    selectedText: {color: theme.surface},
+    pressed: {opacity: 0.65},
+    noLogs: {padding: 20, color: theme.muted, textAlign: 'center'},
+  }));
 
   useEffect(() => {
-    Navigation.mergeOptions(componentId, {
-      topBar: {
-        title: {
-          text: intl.formatMessage(messages['topBar.title']),
-        },
-        leftButtons: [menuButton],
-        rightButtons: [refreshButton(refresh)],
-      },
-    });
-  }, [componentId, intl]);
-
-  const refresh = () => {
-    setLoading(true);
-    const logsTypes = ['frigate', 'go2rtc', 'nginx'];
-    Promise.allSettled(
-      logsTypes.map(logType =>
-        get<string>(server, `logs/${logType}`, {json: false}),
-      ),
-    ).then(logsData => {
-      const updatedLogs: Log[] = logsTypes
-        .map((logType, i) => ({logType, result: logsData[i]}))
-        .filter(log => log.result.status === 'fulfilled')
-        .map(log => ({
-          name: log.logType,
-          data: (log.result as PromiseFulfilledResult<string>).value
-            .split('\n')
-            .reverse(),
-        }));
-      setLogs(updatedLogs);
+    setLines(undefined);
+    if (!server.host) {
       setLoading(false);
-    });
-  };
+      return;
+    }
+    let current = true;
+    setLoading(true);
+    get<string>(server, 'logs/' + service, {json: false})
+      .then(response => {
+        if (current) {
+          setLines(latestLines(response));
+        }
+      })
+      .catch(() => {
+        if (current) {
+          logDiagnostic('logs.load.error', {}, 'error');
+        }
+      })
+      .finally(() => {
+        if (current) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [server, get, service, refreshId]);
 
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  const tabBarItems: TabControllerItemProps[] = useMemo(
-    () =>
-      logs.map(log => ({
-        label: log.name,
-        labelColor: theme.link,
-        selectedLabelColor: theme.text,
-        backgroundColor: theme.background,
-        activeBackgroundColor: theme.background,
-      })),
-    [logs, theme],
-  );
-
-  return loading ? (
-    <LoaderScreen
-      backgroundColor={theme.background}
-      loaderColor={theme.text}
-      overlay
-    />
-  ) : logs.length > 1 ? (
-    <TabController items={tabBarItems}>
-      <TabBar enableShadow />
-      <View flex>
-        {logs.map((log, index) => (
-          <TabPage index={index} key={log.name}>
-            <LogPreview log={log} />
-          </TabPage>
+  return (
+    <Screen
+      componentId={componentId}
+      title={intl.formatMessage(messages['topBar.title'])}
+      onRefresh={refresh}
+      busy={loading}>
+      <View style={styles.tabs}>
+        {services.map(name => (
+          <Pressable
+            key={name}
+            accessibilityRole="tab"
+            accessibilityState={{selected: name === service}}
+            style={({pressed}) => [
+              styles.tab,
+              name === service && styles.active,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setService(name)}>
+            <Text
+              style={[styles.tabText, name === service && styles.selectedText]}>
+              {name}
+            </Text>
+          </Pressable>
         ))}
       </View>
-    </TabController>
-  ) : logs.length > 0 ? (
-    <LogPreview log={logs[0]} />
-  ) : (
-    <Text style={styles.noLogs}>{intl.formatMessage(messages['noLogs'])}</Text>
+      {!loading && !lines && <LoadError retry={refresh} />}
+      {lines &&
+        (lines.length ? (
+          <LogPreview key={service} log={{name: service, data: lines}} />
+        ) : (
+          <Text style={styles.noLogs}>
+            {intl.formatMessage(messages.noLogs)}
+          </Text>
+        ))}
+    </Screen>
   );
 };

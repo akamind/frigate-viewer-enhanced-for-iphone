@@ -1,9 +1,6 @@
 import {Buffer} from 'buffer';
-import {ToastAndroid} from 'react-native';
-import crashlytics from '@react-native-firebase/crashlytics';
+import {logDiagnostic} from './diagnostics';
 import {Server} from '../store/settings';
-import {useIntl} from 'react-intl';
-import {messages} from './rest.messages';
 
 export const buildServerUrl = (server: Server) => {
   const {protocol, host, port, path} = server;
@@ -34,114 +31,116 @@ export const authorizationHeader: (server: Server) => {
       }
     : {};
 
-export const useRest = () => {
-  const intl = useIntl();
+interface QueryOptions {
+  queryParams?: Record<string, string>;
+  json?: boolean;
+}
 
-  const login = async (server: Server) => {
-    try {
-      const url = `${buildServerApiUrl(server)}/login`;
-      crashlytics().log(`POST ${url}`);
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          user: server.credentials.username,
-          password: server.credentials.password,
-        }),
-      });
-      if (response.status === 400) {
-        throw new Error(
-          intl.formatMessage(messages['frigateAuth.wrongCredentials']),
-        );
-      }
-      return response.json();
-    } catch (error) {
-      crashlytics().recordError(error as Error);
-      const e = error as {message: string};
-      ToastAndroid.show(e.message, ToastAndroid.LONG);
-      return Promise.reject();
-    }
-  };
-
-  interface QueryOptions {
-    queryParams?: Record<string, string>;
-    json?: boolean;
+async function request(url: string, options: RequestInit, code: string) {
+  const controller = new AbortController();
+  const start = Date.now();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      signal: controller.signal,
+    });
+    logDiagnostic(
+      code + '.http',
+      {status: response.status, elapsedMs: Date.now() - start},
+      response.ok ? 'info' : 'error',
+    );
+    return response;
+  } catch (error) {
+    logDiagnostic(
+      code + (controller.signal.aborted ? '.timeout' : '.network'),
+      {elapsedMs: Date.now() - start},
+      'error',
+    );
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  const query = async <T>(
-    server: Server,
-    method: 'GET' | 'POST' | 'DELETE',
-    endpoint: string,
-    options: QueryOptions = {},
-  ): Promise<T> => {
-    try {
-      const {queryParams, json} = options;
-      const url = `${buildServerApiUrl(server)}/${endpoint}`;
-      const executeFetch = () =>
-        fetch(
-          `${url}${queryParams ? `?${new URLSearchParams(queryParams)}` : ''}`,
-          {
-            method,
-            headers: {
-              ...authorizationHeader(server),
-            },
-          },
-        );
-      crashlytics().log(`${method} ${url}`);
-      const response = await executeFetch();
-      if (!response.ok) {
-        crashlytics().log(`HTTP/${response.status}: ${method} ${url}`);
-      }
-      if (response.status === 401) {
-        if (server.auth === 'frigate') {
-          await login(server);
-          const retriedResponse = await executeFetch();
-          return retriedResponse[json === false ? 'text' : 'json']();
-        } else {
-          crashlytics().log(`Unauthorized`);
-          throw new Error(
-            intl.formatMessage(messages['error.unauthorized'], {url}),
-          );
-        }
-      }
-      return response[json === false ? 'text' : 'json']();
-    } catch (error) {
-      crashlytics().recordError(error as Error);
-      const e = error as {message: string};
-      ToastAndroid.show(e.message, ToastAndroid.LONG);
-      return Promise.reject();
-    }
-  };
+const logins = new WeakMap<Server, Promise<void>>();
+export function loginToFrigate(server: Server): Promise<void> {
+  const pending = logins.get(server);
+  if (pending) return pending;
+  const login = request(
+    buildServerApiUrl(server) + '/login',
+    {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        user: server.credentials.username,
+        password: server.credentials.password,
+      }),
+    },
+    'auth.login',
+  )
+    .then(response => {
+      if (!response.ok) throw new Error('Authentication failed');
+    })
+    .finally(() => logins.delete(server));
+  logins.set(server, login);
+  return login;
+}
 
-  const get = async <T>(
-    server: Server,
-    endpoint: string,
-    options?: QueryOptions,
-  ): Promise<T> => {
-    return query(server, 'GET', endpoint, options);
-  };
+async function query<T>(
+  server: Server,
+  method: 'GET' | 'POST' | 'DELETE',
+  endpoint: string,
+  {queryParams, json}: QueryOptions = {},
+): Promise<T> {
+  const base = buildServerApiUrl(server);
+  if (!base) throw new Error('Missing server');
+  const params = queryParams
+    ? '?' +
+      Object.entries(queryParams)
+        .map(
+          ([key, value]) =>
+            encodeURIComponent(key) + '=' + encodeURIComponent(value),
+        )
+        .join('&')
+    : '';
+  const route = endpoint.split('/')[0];
+  const category = ['events', 'config', 'stats', 'recordings', 'logs'].includes(
+    route,
+  )
+    ? route
+    : 'other';
+  const code = 'api.' + category + '.' + method;
+  const send = () =>
+    request(
+      base + '/' + endpoint + params,
+      {
+        method,
+        headers: authorizationHeader(server),
+      },
+      code,
+    );
+  let response = await send();
+  if (response.status === 401 && server.auth === 'frigate') {
+    await loginToFrigate(server);
+    response = await send();
+  }
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  try {
+    return await (json === false ? response.text() : response.json());
+  } catch (error) {
+    logDiagnostic(code + '.invalid', {status: response.status}, 'error');
+    throw error;
+  }
+}
 
-  const post = async <T>(
-    server: Server,
-    endpoint: string,
-    options?: QueryOptions,
-  ): Promise<T> => {
-    return query(server, 'POST', endpoint, options);
-  };
-
-  const del = async <T>(
-    server: Server,
-    endpoint: string,
-    options?: QueryOptions,
-  ): Promise<T> => {
-    return query(server, 'DELETE', endpoint, options);
-  };
-
-  return {
-    get,
-    post,
-    del,
-  };
+const api = {
+  get: <T>(server: Server, endpoint: string, options?: QueryOptions) =>
+    query<T>(server, 'GET', endpoint, options),
+  post: <T>(server: Server, endpoint: string, options?: QueryOptions) =>
+    query<T>(server, 'POST', endpoint, options),
+  del: <T>(server: Server, endpoint: string, options?: QueryOptions) =>
+    query<T>(server, 'DELETE', endpoint, options),
 };
+export const useRest = () => api;

@@ -1,41 +1,38 @@
 import {IconOutline} from '@ant-design/icons-react-native';
-import React, {FC, useCallback, useMemo, useState} from 'react';
-import Animated, {
-  LightSpeedInLeft,
-  LightSpeedInRight,
-  withDelay,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import {StyleSheet, Text, View, ViewProps} from 'react-native';
+import React, {FC, useEffect, useRef, useState} from 'react';
+import {Animated, StyleSheet, Text, View, ViewProps} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {formatVideoTime} from '../../helpers/locale';
 
 const styles = StyleSheet.create({
-  wrapper: {
-    width: '100%',
-    height: '100%',
-  },
+  wrapper: {width: '100%', height: '100%'},
   hud: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    display: 'flex',
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  button: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#0A0B0EDA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  preview: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    backgroundColor: '#0A0B0EDA',
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 10,
   },
-  left: {},
-  center: {},
-  right: {},
-  icon: {
-    textShadowRadius: 20,
-  },
-  bigText: {
-    fontSize: 60,
+  time: {
     color: 'white',
-    textShadowRadius: 20,
+    fontSize: 21,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '600',
   },
 });
 
@@ -43,159 +40,118 @@ interface IVideoHUDProps extends ViewProps {
   paused: boolean;
   currentTime?: number;
   duration?: number;
-  onPaused?: (paused: boolean) => void;
-  onSeek?: (pos: number) => void;
+  onPaused: (paused: boolean) => void;
+  onSeek: (pos: number) => void;
 }
-
-const Baunce = () => {
-  'worklet';
-  return {
-    initialValues: {
-      opacity: 0,
-      transform: [{scale: 0}],
-    },
-    animations: {
-      opacity: withSequence(withTiming(1), withDelay(500, withTiming(0))),
-      transform: [{scale: withSpring(1)}],
-    },
-  };
-};
-
-const BackwardIcon: FC = () => (
-  <Animated.View entering={LightSpeedInRight}>
-    <IconOutline style={styles.icon} name="backward" color="white" size={80} />
-  </Animated.View>
-);
-
-const ForwardIcon: FC = () => (
-  <Animated.View entering={LightSpeedInLeft}>
-    <IconOutline style={styles.icon} name="forward" color="white" size={80} />
-  </Animated.View>
-);
-
-const PauseIcon: FC = () => (
-  <Animated.View entering={Baunce}>
-    <IconOutline style={styles.icon} name="pause" color="white" size={80} />
-  </Animated.View>
-);
-
-const PlayIcon: FC = () => (
-  <Animated.View entering={Baunce}>
-    <IconOutline
-      style={styles.icon}
-      name="caret-right"
-      color="white"
-      size={80}
-    />
-  </Animated.View>
-);
 
 export const VideoHUD: FC<IVideoHUDProps> = ({
   paused,
   currentTime,
-  duration,
+  duration = 0,
   onPaused,
   onSeek,
   children,
 }) => {
-  const [seekTime, setSeekTime] = useState<number>();
+  const [preview, setPreview] = useState<number>();
+  const start = useRef<{time: number; paused: boolean}>();
+  const width = useRef(0);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const previousPause = useRef(paused);
 
-  const play = useCallback(() => {
-    if (onPaused) {
-      onPaused(false);
+  // Keep the frame unobstructed while inspecting a paused clip.
+  useEffect(() => {
+    const changed = previousPause.current !== paused;
+    previousPause.current = paused;
+    if (!changed || start.current) {
+      return;
     }
-  }, [onPaused]);
+    opacity.setValue(1);
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      delay: 420,
+      duration: 180,
+      useNativeDriver: true,
+    });
+    fade.start();
+    return () => fade.stop();
+  }, [paused, opacity]);
 
-  const pause = useCallback(() => {
-    if (onPaused) {
-      onPaused(true);
-    }
-  }, [onPaused]);
-
-  const togglePlay = useCallback(() => {
-    if (onPaused) {
-      onPaused(!paused);
-    }
-  }, [paused, onPaused]);
-
-  const seek = useCallback(
-    (pos?: number) => {
-      if (onSeek && pos !== undefined) {
-        onSeek(pos);
-      }
-    },
-    [onSeek],
-  );
-
-  const tapGesture = Gesture.Tap()
+  const tap = Gesture.Tap()
     .runOnJS(true)
-    .onEnd(() => {
-      togglePlay();
+    .onEnd((_, success) => {
+      if (success) {
+        onPaused(!paused);
+      }
     });
 
-  const longPressGesture = Gesture.Pan()
+  const position = (translation: number) =>
+    Math.max(
+      0,
+      Math.min(
+        duration,
+        (start.current?.time ?? 0) +
+          (translation * duration) / Math.max(1, width.current),
+      ),
+    );
+
+  const scrub = Gesture.Pan()
     .runOnJS(true)
-    .minDistance(50)
+    .enabled(currentTime !== undefined && duration > 0)
+    .maxPointers(1)
+    .activeOffsetX([-16, 16])
+    .failOffsetY([-16, 16])
     .onStart(() => {
-      pause();
-    })
-    .onUpdate(event => {
-      if (currentTime !== undefined && duration !== undefined) {
-        const position = currentTime / duration;
-        const distance = event.translationX;
-        const minmax = (value: number, min: number, max: number) =>
-          Math.max(min, Math.min(max, value));
-        const desiredPos = minmax(position + distance / 200, 0, 1);
-        setSeekTime(desiredPos * duration);
+      start.current = {time: currentTime ?? 0, paused};
+      if (!paused) {
+        onPaused(true);
       }
     })
-    .onEnd(() => {
-      seek(seekTime || 0);
-      play();
-      setSeekTime(undefined);
+    .onUpdate(event => setPreview(position(event.translationX)))
+    .onFinalize((event, success) => {
+      if (start.current) {
+        if (success) {
+          onSeek(position(event.translationX));
+        }
+        if (!start.current.paused) {
+          onPaused(false);
+        }
+        start.current = undefined;
+        setPreview(undefined);
+      }
     });
-
-  const formattedSeekTime = useMemo(
-    () =>
-      seekTime !== undefined && duration !== undefined && currentTime !== undefined
-        ? `${seekTime > currentTime ? '+' : ''}${formatVideoTime(seekTime - currentTime)}`
-        : undefined,
-    [seekTime, duration, currentTime],
-  );
-
-  const direction = useMemo(
-    () =>
-      seekTime !== undefined && currentTime !== undefined
-        ? seekTime < currentTime
-          ? -1
-          : 1
-        : 0,
-    [seekTime, currentTime],
-  );
-
-  const gestures = Gesture.Exclusive(longPressGesture, tapGesture);
 
   return (
-    <GestureDetector gesture={gestures}>
-      <View style={styles.wrapper}>
+    <GestureDetector gesture={Gesture.Exclusive(scrub, tap)}>
+      <View
+        style={styles.wrapper}
+        onLayout={event => {
+          width.current = event.nativeEvent.layout.width;
+        }}>
         {children}
-        <View style={styles.hud}>
-          <View style={styles.left}>
-            {direction === -1 ? <BackwardIcon /> : <></>}
-          </View>
-          <View style={styles.center}>
-            {formattedSeekTime ? (
-              <Text style={styles.bigText}>{formattedSeekTime}</Text>
-            ) : (
-              <View>
-                {paused && <PauseIcon />}
-                {!paused && <PlayIcon />}
-              </View>
-            )}
-          </View>
-          <View style={styles.right}>
-            {direction === 1 ? <ForwardIcon /> : <></>}
-          </View>
+        <View
+          style={styles.hud}
+          pointerEvents="none"
+          accessibilityElementsHidden>
+          {preview === undefined ? (
+            <Animated.View style={[styles.button, {opacity}]}>
+              <IconOutline
+                name={paused ? 'caret-right' : 'pause'}
+                color="white"
+                size={36}
+              />
+            </Animated.View>
+          ) : (
+            <View style={styles.preview}>
+              <IconOutline
+                name={
+                  preview < (start.current?.time ?? 0) ? 'backward' : 'forward'
+                }
+                color="#65B5FF"
+                size={24}
+              />
+              <Text style={styles.time}>{formatVideoTime(preview)}</Text>
+            </View>
+          )}
         </View>
       </View>
     </GestureDetector>

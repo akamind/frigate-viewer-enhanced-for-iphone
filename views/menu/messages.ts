@@ -11,6 +11,7 @@ export const messages = makeMessages('menu', {
   'item.settings.label': 'Settings',
   'item.author.label': 'Author',
   'item.report.label': 'Report problem',
+  'item.diagnostics.label': 'App diagnostics',
 });
 
 export type MessageKey = typeof messages extends Record<

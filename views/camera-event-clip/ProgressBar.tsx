@@ -1,29 +1,79 @@
 import {IconOutline} from '@ant-design/icons-react-native';
-import React, {FC, useCallback, useMemo} from 'react';
-import {DimensionValue, Text, View} from 'react-native';
-import {formatVideoTime} from '../../helpers/locale';
+import React, {FC, useRef, useState} from 'react';
 import {
-  Gesture,
-  GestureDetector,
-  TouchableHighlight,
-} from 'react-native-gesture-handler';
-import Animated, {
-  clamp,
-  measure,
-  runOnJS,
-  useAnimatedRef,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
-import {useTheme, useStyles} from '../../helpers/colors';
+  GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {useIntl} from 'react-intl';
+import {formatVideoTime} from '../../helpers/locale';
+import {messages} from '../camera-events/messages';
 
 interface IProgressBarProps {
   paused: boolean;
   currentTime: number;
   duration: number;
-  onPausePress?: (paused: boolean) => void;
-  onSeek?: (pos: number) => void;
+  onPausePress: (paused: boolean) => void;
+  onSeek: (pos: number) => void;
 }
+
+const styles = StyleSheet.create({
+  bar: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    bottom: 12,
+    paddingLeft: 8,
+    paddingRight: 18,
+    paddingVertical: 6,
+    borderRadius: 30,
+    backgroundColor: '#1C1E23F2',
+    borderColor: '#FFFFFF33',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  play: {
+    height: 48,
+    width: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {backgroundColor: '#B9DCFF'},
+  time: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  scrubber: {
+    flex: 1,
+    height: 48,
+    justifyContent: 'center',
+    marginHorizontal: 3,
+  },
+  track: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#737780',
+    justifyContent: 'center',
+  },
+  fill: {height: '100%', borderRadius: 3, backgroundColor: '#65B5FF'},
+  thumb: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    marginLeft: -8,
+    borderRadius: 8,
+    backgroundColor: 'white',
+  },
+  dragging: {width: 22, height: 22, marginLeft: -11, borderRadius: 11},
+});
 
 export const ProgressBar: FC<IProgressBarProps> = ({
   paused,
@@ -32,151 +82,91 @@ export const ProgressBar: FC<IProgressBarProps> = ({
   onPausePress,
   onSeek,
 }) => {
-  const styles = useStyles(({theme}) => ({
-    playerBar: {
-      position: 'absolute',
-      left: 0,
-      bottom: 0,
-      width: '100%',
-      padding: 1,
-      backgroundColor: theme.overlay,
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    playerBarText: {
-      fontSize: 10,
-      fontWeight: '600',
-      color: theme.text,
-    },
-    playerProgressBar: {
-      flex: 1,
-      marginHorizontal: 8,
-    },
-    playerProgressBarTrack: {
-      height: 3,
-      borderColor: theme.text,
-      borderBottomWidth: 1,
-    },
-    playerProgressBarProgress: {
-      backgroundColor: theme.text,
-      height: '100%',
-    },
-    playerProgressBarBall: {
-      position: 'absolute',
-      top: -2,
-      left: -4,
-      width: 7,
-      height: 7,
-      backgroundColor: theme.text,
-    },
-  }));
-  const theme = useTheme();
+  const intl = useIntl();
+  const width = useRef(0);
+  const wasPaused = useRef<boolean>();
+  const [preview, setPreview] = useState<number>();
+  const clamp = (time: number) => Math.max(0, Math.min(duration, time));
+  const shown = clamp(preview ?? currentTime);
+  const percent = `${duration > 0 ? (shown / duration) * 100 : 0}%` as const;
+  const position = (event: GestureResponderEvent) =>
+    clamp((event.nativeEvent.locationX / width.current) * duration);
 
-  const ballPos = useSharedValue<number | undefined>(undefined);
-  const trackRef = useAnimatedRef();
-
-  const animatedBall = useAnimatedStyle(() => ({
-    display: ballPos.value !== undefined ? 'flex' : 'none',
-    transform: [{translateX: ballPos.value || 0}],
-  }));
-
-  const currentTimeStr = useMemo(
-    () => formatVideoTime(currentTime),
-    [currentTime],
-  );
-
-  const durationStr = useMemo(() => formatVideoTime(duration), [duration]);
-
-  const percentage = useMemo(
-    () => `${(currentTime / duration) * 100}%`,
-    [currentTime, duration],
-  );
-
-  const play = useCallback(() => {
-    if (onPausePress) {
+  const finish = () => {
+    if (wasPaused.current === false) {
       onPausePress(false);
     }
-  }, [onPausePress]);
-
-  const pause = useCallback(() => {
-    if (onPausePress) {
-      onPausePress(true);
-    }
-  }, [onPausePress]);
-
-  const togglePause = useCallback(() => {
-    if (onPausePress) {
-      onPausePress(!paused);
-    }
-  }, [onPausePress]);
-
-  const seek = useCallback((seekPos: number) => {
-    if (onSeek) {
-      const seekTime = seekPos * duration;
-      onSeek(seekTime);
-    }
-  }, []);
-
-  const tapGesture = Gesture.Manual()
-    .hitSlop({top: 26, bottom: 6})
-    .onTouchesDown((event, manager) => {
-      manager.activate();
-      const trackMeasurements = measure(trackRef);
-      if (trackMeasurements) {
-        ballPos.value = clamp(
-          event.allTouches[0].x,
-          0,
-          trackMeasurements.width,
-        );
-        runOnJS(pause)();
-        runOnJS(seek)(ballPos.value / trackMeasurements.width);
-      }
-    })
-    .onTouchesMove(event => {
-      const trackMeasurements = measure(trackRef);
-      if (trackMeasurements && ballPos.value !== undefined) {
-        ballPos.value = clamp(
-          event.allTouches[0].x,
-          0,
-          trackMeasurements.width,
-        );
-        runOnJS(seek)(ballPos.value / trackMeasurements.width);
-      }
-    })
-    .onTouchesUp((event, manager) => {
-      if (event.numberOfTouches === 0) {
-        manager.end();
-        runOnJS(play)();
-        ballPos.value = undefined;
-      }
-    });
+    wasPaused.current = undefined;
+    setPreview(undefined);
+  };
 
   return (
-    <View style={[styles.playerBar]}>
-      <TouchableHighlight onPress={togglePause}>
-        {paused ? (
-          <IconOutline name="pause" color={theme.text} />
-        ) : (
-          <IconOutline name="caret-right" color={theme.text} />
+    <View style={styles.bar}>
+      <Pressable
+        testID="clip-play-pause"
+        accessibilityRole="button"
+        accessibilityLabel={intl.formatMessage(
+          messages[paused ? 'action.play' : 'action.pause'],
         )}
-      </TouchableHighlight>
-      <Text style={[styles.playerBarText]}>{currentTimeStr}</Text>
-      <GestureDetector gesture={tapGesture}>
-        <View style={[styles.playerProgressBar]}>
-          <Animated.View style={styles.playerProgressBarTrack} ref={trackRef}>
-            <View
-              style={[
-                styles.playerProgressBarProgress,
-                {width: percentage as DimensionValue},
-              ]}
-            />
-            <Animated.View
-              style={[styles.playerProgressBarBall, animatedBall]}
-            />
-          </Animated.View>
+        onPress={() => onPausePress(!paused)}
+        style={({pressed}) => [styles.play, pressed && styles.pressed]}>
+        <IconOutline
+          name={paused ? 'caret-right' : 'pause'}
+          color="#121318"
+          size={25}
+        />
+      </Pressable>
+      <Text style={styles.time} maxFontSizeMultiplier={1.25}>
+        {formatVideoTime(shown)}
+      </Text>
+      <View
+        testID="clip-scrubber"
+        style={styles.scrubber}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={intl.formatMessage(messages['clip.position'])}
+        accessibilityValue={{
+          min: 0,
+          now: Math.round(shown),
+          max: Math.round(duration),
+        }}
+        accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
+        onAccessibilityAction={({nativeEvent}) => {
+          onSeek(
+            clamp(shown + (nativeEvent.actionName === 'increment' ? 5 : -5)),
+          );
+        }}
+        onLayout={event => {
+          width.current = event.nativeEvent.layout.width;
+        }}
+        onStartShouldSetResponder={() => width.current > 0 && duration > 0}
+        onResponderGrant={event => {
+          wasPaused.current = paused;
+          if (!paused) {
+            onPausePress(true);
+          }
+          setPreview(position(event));
+        }}
+        onResponderMove={event => setPreview(position(event))}
+        onResponderRelease={event => {
+          onSeek(position(event));
+          finish();
+        }}
+        onResponderTerminate={finish}>
+        <View style={styles.track} pointerEvents="none">
+          <View style={[styles.fill, {width: percent}]} />
+          <View
+            style={[
+              styles.thumb,
+              {left: percent},
+              preview !== undefined && styles.dragging,
+            ]}
+          />
         </View>
-      </GestureDetector>
-      <Text style={[styles.playerBarText]}>{durationStr}</Text>
+      </View>
+      <Text style={styles.time} maxFontSizeMultiplier={1.25}>
+        {formatVideoTime(duration)}
+      </Text>
     </View>
   );
 };

@@ -1,5 +1,25 @@
-import {enGB, enUS, pl, es, enAU, enCA, enIE, enNZ, fr, frCA, frCH, deAT, de, pt, ptBR, uk, it, itCH, sv} from 'date-fns/locale';
-import React, {useEffect, useState} from 'react';
+import {
+  enGB,
+  enUS,
+  pl,
+  es,
+  enAU,
+  enCA,
+  enIE,
+  enNZ,
+  fr,
+  frCA,
+  frCH,
+  deAT,
+  de,
+  pt,
+  ptBR,
+  uk,
+  it,
+  itCH,
+  sv,
+} from 'date-fns/locale';
+import React from 'react';
 import {defineMessages, IntlProvider, MessageDescriptor} from 'react-intl';
 import {
   NavigationFunctionComponent,
@@ -115,23 +135,9 @@ const regionTranslationsMap: Record<Region, [LangCode, Lang]> = {
   sv_SE: ['sv', svLang],
 };
 
-const fallbackLanguage = 'en';
-
-const useTranslations = () => {
-  const [langCode, setLangCode] = useState<LangCode>(fallbackLanguage);
-  const [messages, setMessages] = useState<Lang>({});
+const useTranslations = (): [LangCode, Lang] => {
   const locale = useAppSelector(selectLocaleRegion);
-
-  useEffect(() => {
-    if (locale && regionTranslationsMap[locale]) {
-      const [translationsLangCode, translationsMessages] =
-        regionTranslationsMap[locale];
-      setLangCode(translationsLangCode);
-      setMessages(translationsMessages);
-    }
-  }, [locale]);
-
-  return [langCode, messages] as [LangCode, Lang];
+  return regionTranslationsMap[locale] || ['en', enLang];
 };
 
 export const withTranslations =

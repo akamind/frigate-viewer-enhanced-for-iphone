@@ -5,25 +5,26 @@ import {formatVideoTime, useDateLocale} from '../../helpers/locale';
 import {selectLocaleDatesDisplay} from '../../store/settings';
 import {useAppSelector} from '../../store/store';
 
-const stylesFn = (numColumns: number) => StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    display: 'flex',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    left: 2,
-    top: 1,
-    width: '100%',
-    padding: 5 / numColumns,
-    backgroundColor: '#00000040',
-  },
-  timeText: {
-    fontSize: 12 / (numColumns / 1.5),
-    fontWeight: '600',
-    color: 'white',
-  },
-});
+const stylesFn = (numColumns: number) =>
+  StyleSheet.create({
+    wrapper: {
+      position: 'absolute',
+      display: 'flex',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      left: 2,
+      top: 1,
+      width: '100%',
+      padding: 5 / numColumns,
+      backgroundColor: '#071726B8',
+    },
+    timeText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: 'white',
+    },
+  });
 
 interface IEventTitleProps {
   startTime: number;
@@ -57,12 +58,14 @@ export const EventTitle: FC<IEventTitleProps> = ({
 
   const duration = useMemo(
     () =>
-      datesDisplay === 'descriptive'
+      !endTime
+        ? ''
+        : datesDisplay === 'descriptive'
         ? formatDistance(new Date(endTime * 1000), new Date(startTime * 1000), {
             includeSeconds: true,
             locale: dateLocale,
           })
-        : formatVideoTime(Math.round(endTime * 1000 - startTime * 1000)),
+        : formatVideoTime(endTime - startTime),
     [startTime, endTime, dateLocale, datesDisplay],
   );
 
@@ -70,7 +73,7 @@ export const EventTitle: FC<IEventTitleProps> = ({
 
   return (
     <View style={[styles.wrapper, style]}>
-      <Text style={styles.timeText}>
+      <Text style={[styles.timeText, {flexShrink: 1}]} numberOfLines={2}>
         {startDate} {!isInProgress && <Text>({duration})</Text>}
       </Text>
       {retained && <Text>⭐</Text>}

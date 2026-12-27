@@ -66,3 +66,16 @@ yarn-error.log
 /coverage
 
 google-services.json
+
+# Keep device signing assets, local configuration and diagnostics private.
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+*.pem
+*.xcarchive/
+GoogleService-Info.plist
+.env
+.env.*
+!.env.example
+frigate-diagnostics.json

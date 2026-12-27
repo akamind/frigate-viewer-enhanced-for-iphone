@@ -1,58 +1,89 @@
-import React, {FC} from 'react';
-import {TouchableWithoutFeedback} from 'react-native-gesture-handler';
-import {StyleSheet, View} from 'react-native';
-import {ZoomableImage} from '../../components/ZoomableImage';
+import React, {FC, useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, Image, StyleSheet, View} from 'react-native';
+import {IconOutline} from '@ant-design/icons-react-native';
 import {useAppSelector} from '../../store/store';
-import {selectCamerasPreviewHeight, selectServer} from '../../store/settings';
-import {authorizationHeader} from '../../helpers/rest';
+import {
+  selectCamerasLiveView,
+  selectCamerasRefreshFrequency,
+  selectServer,
+} from '../../store/settings';
+import {authorizationHeader, buildServerApiUrl} from '../../helpers/rest';
+import {logDiagnostic} from '../../helpers/diagnostics';
 
 const styles = StyleSheet.create({
-  wrapper: {
-    paddingVertical: 2,
-    paddingHorizontal: 1,
-  },
-  image: {
-    flex: 1,
+  frame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    backgroundColor: '#151D29',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 
-interface IImagePreviewProps {
-  height?: number;
-  imageUrl?: string;
-  onPress?: () => void;
-  onPreviewLoad?: () => void;
+interface ImagePreviewProps {
+  cameraName: string;
+  active: boolean;
+  refreshId: number;
 }
 
-export const ImagePreview: FC<IImagePreviewProps> = ({
-  height,
-  imageUrl,
-  onPress,
-  onPreviewLoad,
+export const ImagePreview: FC<ImagePreviewProps> = ({
+  cameraName,
+  active,
+  refreshId,
 }) => {
-  const previewHeight = useAppSelector(selectCamerasPreviewHeight);
   const server = useAppSelector(selectServer);
+  const live = useAppSelector(selectCamerasLiveView);
+  const frequency = useAppSelector(selectCamerasRefreshFrequency);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const [stamp, setStamp] = useState<number>();
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
+  const url = `${buildServerApiUrl(server)}/${encodeURIComponent(
+    cameraName,
+  )}/latest.jpg`;
+
+  useEffect(() => {
+    if (active) {
+      setStamp(time => Math.max(Date.now(), (time ?? 0) + 1));
+    }
+    return () => clearTimeout(timer.current);
+  }, [active, url, refreshId, live, frequency]);
+
+  // Wait for each frame to finish instead of prefetching and measuring it twice.
+  const nextFrame = (failed: boolean) => {
+    if (failed && status !== 'error') {
+      logDiagnostic('cameras.image.error', {}, 'error');
+    }
+    setStatus(failed ? 'error' : 'ready');
+    if (active) {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(
+        () => setStamp(Date.now()),
+        live && !failed ? 200 : Math.max(frequency || 1, 1) * 1000,
+      );
+    }
+  };
 
   return (
-    <TouchableWithoutFeedback onPress={onPress}>
-      <View
-        style={[
-          styles.wrapper,
-          {width: '100%', height: height || previewHeight},
-        ]}>
-        {imageUrl && (
-          <ZoomableImage
-            source={{
-              uri: imageUrl,
-              headers: authorizationHeader(server),
-            }}
-            style={styles.image}
-            fadeDuration={0}
-            resizeMode="contain"
-            resizeMethod="scale"
-            onLoad={onPreviewLoad}
-          />
-        )}
-      </View>
-    </TouchableWithoutFeedback>
+    <View style={styles.frame} pointerEvents="none">
+      {stamp !== undefined && (
+        <Image
+          source={{
+            uri: `${url}?bbox=1&ts=${stamp}`,
+            headers: authorizationHeader(server),
+          }}
+          style={StyleSheet.absoluteFill}
+          fadeDuration={0}
+          resizeMode="cover"
+          onLoad={() => nextFrame(false)}
+          onError={() => nextFrame(true)}
+        />
+      )}
+      {status === 'loading' && <ActivityIndicator color="white" />}
+      {status === 'error' && (
+        <IconOutline name="disconnect" size={24} color="white" />
+      )}
+    </View>
   );
 };

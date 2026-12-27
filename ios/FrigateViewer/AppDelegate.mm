@@ -1,14 +1,33 @@
 #import "AppDelegate.h"
-#import <ReactNativeNavigation/ReactNativeNavigation.h>
-
 #import <React/RCTBundleURLProvider.h>
+
+@interface AppDelegate ()
+@property(nonatomic, copy) NSDictionary *pendingLaunchOptions;
+- (UIWindow *)connectWindowToScene:(UIWindowScene *)scene;
+@end
 
 @implementation AppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-  
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+  self.pendingLaunchOptions = launchOptions;
+  return YES;
+}
+
+- (UIWindow *)connectWindowToScene:(UIWindowScene *)scene
+{
+  // React Native Navigation captures the app delegate's window when it
+  // creates the bridge. Bind it to UIKit's scene before starting React.
+  if (!self.window) {
+    self.window = [[UIWindow alloc] initWithWindowScene:scene];
+    [super application:UIApplication.sharedApplication
+        didFinishLaunchingWithOptions:self.pendingLaunchOptions];
+    self.pendingLaunchOptions = nil;
+  } else {
+    self.window.windowScene = scene;
+    [self.window makeKeyAndVisible];
+  }
+  return self.window;
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge
@@ -23,6 +42,24 @@
 #else
   return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
+}
+
+@end
+
+@interface FrigateSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+
+@implementation FrigateSceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions
+{
+  if ([scene isKindOfClass:[UIWindowScene class]]) {
+    AppDelegate *app = (AppDelegate *)UIApplication.sharedApplication.delegate;
+    self.window = [app connectWindowToScene:(UIWindowScene *)scene];
+  }
 }
 
 @end

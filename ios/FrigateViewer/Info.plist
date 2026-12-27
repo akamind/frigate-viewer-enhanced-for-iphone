@@ -5,7 +5,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>en</string>
 		<key>CFBundleDisplayName</key>
-		<string>FrigateViewer</string>
+		<string>Frigate Local</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -32,8 +32,27 @@
 			<key>NSAllowsLocalNetworking</key>
 			<true />
 		</dict>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Conectar ao seu servidor Frigate para exibir câmeras e clipes na rede local.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string />
+		<key>UIApplicationSceneManifest</key>
+		<dict>
+			<key>UIApplicationSupportsMultipleScenes</key>
+			<false/>
+			<key>UISceneConfigurations</key>
+			<dict>
+				<key>UIWindowSceneSessionRoleApplication</key>
+				<array>
+					<dict>
+						<key>UISceneConfigurationName</key>
+						<string>Default</string>
+						<key>UISceneDelegateClassName</key>
+						<string>FrigateSceneDelegate</string>
+					</dict>
+				</array>
+			</dict>
+		</dict>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIRequiredDeviceCapabilities</key>
@@ -53,7 +72,5 @@
 			<string>antfill.ttf</string>
 			<string>antoutline.ttf</string>
 		</array>
-		<key>UIUserInterfaceStyle</key>
-		<string>Light</string>
 	</dict>
 </plist>

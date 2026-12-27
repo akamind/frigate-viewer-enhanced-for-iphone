@@ -1,142 +1,220 @@
-import {FC, useEffect, useMemo, useState} from 'react';
-import {ActionSheet, Dialog} from 'react-native-ui-lib';
-import {ICameraEvent} from './CameraEvent';
+import React, {FC, useEffect, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {IconOutline} from '@ant-design/icons-react-native';
 import {useIntl} from 'react-intl';
-import RNFetchBlob from 'rn-fetch-blob';
 import RNShare from 'react-native-share';
-import {messages} from './messages';
-import {authorizationHeader, buildServerApiUrl} from '../../helpers/rest';
+import {useTheme} from '../../helpers/colors';
+import {logDiagnostic} from '../../helpers/diagnostics';
+import {ui} from '../../helpers/ui';
 import {useAppSelector} from '../../store/store';
 import {selectServer} from '../../store/settings';
-import {ActivityIndicator, Text, ToastAndroid} from 'react-native';
-import crashlytics from '@react-native-firebase/crashlytics';
+import {downloadClip} from '../camera-event-clip/downloadClip';
+import {ICameraEvent} from './CameraEvent';
 import {clipFilename, snapshotFilename} from './eventHelpers';
-import {useStyles} from '../../helpers/colors';
+import {messages} from './messages';
 
 interface ShareProps {
   event?: ICameraEvent;
   onDismiss?: () => void;
 }
 
-const stall = (ms: number = 0) =>
-  new Promise(resolve => setTimeout(resolve, ms));
+type Kind = 'snapshot' | 'clip';
 
-export const Share: FC<ShareProps> = ({event, onDismiss}) => {
-  const [isVisible, setIsVisible] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const intl = useIntl();
+const styles = StyleSheet.create({
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#00000077',
+    padding: 14,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  sheet: {width: '100%', maxWidth: 460, borderRadius: 20, padding: 12, gap: 8},
+  title: {fontSize: 17, fontWeight: '600', textAlign: 'center', margin: 6},
+  note: {textAlign: 'center', fontSize: 16, marginVertical: 6},
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: 12,
+    gap: 10,
+  },
+  pressed: {opacity: 0.65},
+  label: {fontSize: 16, fontWeight: '600'},
+});
+
+export const Share: FC<ShareProps> = ({event, onDismiss}) =>
+  event ? <Picker key={event.id} event={event} onDismiss={onDismiss} /> : null;
+
+const Picker: FC<ShareProps & {event: ICameraEvent}> = ({event, onDismiss}) => {
+  const {formatMessage: t} = useIntl();
+  const theme = useTheme();
   const server = useAppSelector(selectServer);
+  const [kind, setKind] = useState<Kind>();
+  const [progress, setProgress] = useState<number>();
+  const [failed, setFailed] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const cancel = useRef<() => void>();
+  const attempt = useRef(0);
 
-  const styles = useStyles(({theme}) => ({
-    loadingText: {
-      textAlign: 'center',
-      color: 'white',
-    },
-  }));
-
+  useEffect(() => () => cancel.current?.(), []);
   useEffect(() => {
-    if (event) {
-      setIsVisible(true);
-    }
-  }, [event]);
-
-  const options = useMemo(() => {
-    return [
-      ...(event?.has_snapshot
-        ? [
-            {
-              label: intl.formatMessage(messages['share.snapshot.label']),
-              onPress: () => shareSnapshot(),
-            },
-          ]
-        : []),
-      ...(event?.has_clip
-        ? [
-            {
-              label: intl.formatMessage(messages['share.clip.label']),
-              onPress: () => shareClip(),
-            },
-          ]
-        : []),
-    ];
-  }, [event]);
-
-  const download = async (filename: string, url: string) => {
-    try {
-      crashlytics().log(`Share ${filename} from ${url}`);
-      setLoading(true);
-      const dirs = RNFetchBlob.fs.dirs;
-      const filePath = `${dirs.CacheDir}/${filename}`;
-      const downloader = RNFetchBlob.config({
-        fileCache: true,
-        session: 'share',
-        path: filePath,
-      });
-      await downloader
-        .fetch('GET', url, authorizationHeader(server))
-        .progress((received, total) => {
-          const progress = Math.round((received / total) * 100);
-          setProgress(progress);
-        });
-      setLoading(false);
-      return filePath;
-    } catch (err) {
-      crashlytics().recordError(err as Error);
-      setLoading(false);
-      ToastAndroid.show(JSON.stringify(err), ToastAndroid.LONG);
-    }
-  };
-
-  const shareSnapshot = async () => {
-    const apiUrl = buildServerApiUrl(server);
-    const filename = snapshotFilename(event!);
-    const path = await download(
-      filename,
-      `${apiUrl}/events/${event!.id}/snapshot.jpg?bbox=1`,
-    );
-    await stall(200);
-    RNShare.open({
-      url: `file://${path}`,
-    }).then(() => {
-      RNFetchBlob.session('share').dispose();
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!sharing) {
+        onDismiss?.();
+      }
+      return true;
     });
-  };
+    return () => back.remove();
+  }, [onDismiss, sharing]);
 
-  const shareClip = async () => {
-    const apiUrl = buildServerApiUrl(server);
-    const filename = clipFilename(event!);
-    const path = await download(
-      filename,
-      `${apiUrl}/events/${event!.id}/clip.mp4`,
-    );
-    await stall(200);
-    RNShare.open({
-      url: `file://${path}`,
-    }).then(() => {
-      RNFetchBlob.session('share').dispose();
-    });
-  };
-
-  const close = () => {
-    setIsVisible(false);
-    if (onDismiss) {
-      onDismiss();
+  function start(selected: Kind) {
+    if (cancel.current) {
+      return;
     }
-  };
+    setKind(selected);
+    setFailed(false);
+    logDiagnostic(selected === 'clip' ? 'share.clip' : 'share.snapshot');
+    const snapshot = selected === 'snapshot';
+    const cleanup = downloadClip({
+      server,
+      eventId: event.id,
+      kind: selected,
+      attempt: ++attempt.current,
+      onProgress: setProgress,
+      onError: () => {
+        cancel.current = undefined;
+        setFailed(true);
+      },
+      onComplete: async file => {
+        setSharing(true);
+        try {
+          await RNShare.open({
+            url: file.uri,
+            filename: snapshot ? snapshotFilename(event) : clipFilename(event),
+            type: snapshot ? 'image/jpeg' : 'video/mp4',
+            failOnCancel: false,
+          });
+          // Android resolves as soon as an app is chosen, before the receiver
+          // has opened our FileProvider URI. Give it time to read the cache.
+          if (Platform.OS === 'android') {
+            setTimeout(cleanup, 60000);
+          } else {
+            cleanup();
+          }
+          cancel.current = undefined;
+          onDismiss?.();
+        } catch {
+          cleanup();
+          cancel.current = undefined;
+          logDiagnostic('share.open.error', {}, 'error');
+          setSharing(false);
+          setFailed(true);
+        }
+      },
+    });
+    cancel.current = cleanup;
+  }
 
+  const options: Kind[] = [];
+  if (event.has_snapshot) {
+    options.push('snapshot');
+  }
+  if (event.has_clip) {
+    options.push('clip');
+  }
+
+  // Keep the picker in the existing screen. iOS can present the system share
+  // sheet immediately, without waiting for a second native modal to dismiss.
   return (
-    <>
-      <ActionSheet
-        title={intl.formatMessage(messages['action.share'])}
-        visible={isVisible}
-        options={options}
-        onDismiss={close}
+    <View style={styles.backdrop} accessibilityViewIsModal>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        disabled={sharing}
+        onPress={onDismiss}
+        accessible={false}
       />
-      <Dialog visible={loading} ignoreBackgroundPress>
-        <ActivityIndicator size="large" color="white" />
-        <Text style={styles.loadingText}>{progress}%</Text>
-      </Dialog>
-    </>
+      <View style={[styles.sheet, {backgroundColor: theme.surface}]}>
+        <Text style={[styles.title, {color: theme.text}]} numberOfLines={1}>
+          {t(ui.share)} · {event.camera}
+        </Text>
+        {failed && kind ? (
+          <>
+            <Text
+              style={[styles.note, {color: theme.error}]}
+              accessibilityRole="alert">
+              {t(messages['action.failed'])}
+            </Text>
+            <Pressable
+              testID="share-retry"
+              accessibilityRole="button"
+              style={[styles.action, {backgroundColor: theme.accentSoft}]}
+              onPress={() => start(kind)}>
+              <Text style={[styles.label, {color: theme.link}]}>
+                {t(ui.retry)}
+              </Text>
+            </Pressable>
+          </>
+        ) : kind ? (
+          <View style={styles.action}>
+            <ActivityIndicator color={theme.link} />
+            <Text style={[styles.note, {color: theme.text}]}>
+              {t(
+                messages[
+                  kind === 'clip' ? 'share.clip.label' : 'share.snapshot.label'
+                ],
+              )}
+              {progress !== undefined ? ` ${progress}%` : ''}
+            </Text>
+          </View>
+        ) : (
+          options.map(option => (
+            <Pressable
+              key={option}
+              testID={'share-' + option}
+              accessibilityRole="button"
+              style={({pressed}) => [
+                styles.action,
+                {backgroundColor: theme.accentSoft},
+                pressed && styles.pressed,
+              ]}
+              onPress={() => start(option)}>
+              <IconOutline
+                name={option === 'clip' ? 'video-camera' : 'picture'}
+                size={22}
+                color={theme.link}
+              />
+              <Text style={[styles.label, {color: theme.link}]}>
+                {t(
+                  messages[
+                    option === 'clip'
+                      ? 'share.clip.label'
+                      : 'share.snapshot.label'
+                  ],
+                )}
+              </Text>
+            </Pressable>
+          ))
+        )}
+        <Pressable
+          testID="share-cancel"
+          accessibilityRole="button"
+          style={styles.action}
+          disabled={sharing}
+          onPress={onDismiss}>
+          <Text style={[styles.label, {color: theme.muted}]}>
+            {t(ui.cancel)}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
   );
 };

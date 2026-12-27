@@ -15,24 +15,25 @@ const stylesFn = (numColumns: number) =>
       flexWrap: 'wrap',
     },
     label: {
-      paddingVertical: 1,
-      paddingHorizontal: 2,
+      paddingVertical: 3,
+      paddingHorizontal: 5,
       margin: 1,
       color: 'white',
-      backgroundColor: 'blue',
-      fontSize: 10 / (numColumns / 1.5),
+      backgroundColor: '#0757B7',
+      fontSize: 13,
       fontWeight: '600',
-      opacity: 0.7,
+      borderRadius: 5,
+      overflow: 'hidden',
     },
     zone: {
       backgroundColor: 'black',
     },
     score: {
-      backgroundColor: 'gray',
+      backgroundColor: '#21344D',
     },
     inProgress: {
       color: 'black',
-      backgroundColor: 'gold',
+      backgroundColor: '#FFE19A',
     },
   });
 
@@ -69,7 +70,9 @@ export const EventLabels: FC<IEventLabelsProps> = ({
           {zone}
         </Text>
       ))}
-      <Text style={[styles.label, styles.score]}>{score}</Text>
+      {Number.isFinite(topScore) && (
+        <Text style={[styles.label, styles.score]}>{score}</Text>
+      )}
       {isInProgress && (
         <Text style={[styles.label, styles.inProgress]}>
           {intl.formatMessage(messages['labels.inProgressLabel'])}

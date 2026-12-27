@@ -1,469 +1,386 @@
+import {IconOutline} from '@ant-design/icons-react-native';
 import {Formik, FormikProps} from 'formik';
-import React, {useCallback, useMemo, useRef} from 'react';
+import React, {useMemo, useRef} from 'react';
 import {useIntl} from 'react-intl';
-import {Keyboard, Text} from 'react-native';
+import {Keyboard, Platform, Pressable, Switch, Text} from 'react-native';
 import {Navigation, NavigationFunctionComponent} from 'react-native-navigation';
 import * as yup from 'yup';
 import crashlytics from '@react-native-firebase/crashlytics';
 import {Dropdown} from '../../components/forms/Dropdown';
+import {FormScreen} from '../../components/forms/FormScreen';
 import {Input} from '../../components/forms/Input';
 import {Label} from '../../components/forms/Label';
 import {Section} from '../../components/forms/Section';
+import {useTheme, useStyles} from '../../helpers/colors';
+import {logDiagnostic} from '../../helpers/diagnostics';
+import {ui} from '../../helpers/ui';
 import {
   ISettings,
   saveSettings,
-  selectServer,
-  selectServers,
   selectSettings,
   Server,
 } from '../../store/settings';
 import {useAppDispatch, useAppSelector} from '../../store/store';
 import {MessageKey, messages} from './messages';
-import {ActionBar, Button, Switch, View} from 'react-native-ui-lib';
-import {ScrollView} from 'react-native-gesture-handler';
-import {useTheme, useStyles} from '../../helpers/colors';
 import {ServerItem} from './ServerItem';
 
-export const Settings: NavigationFunctionComponent = () => {
+type SettingsFields = Omit<ISettings, 'cameras'> & {
+  cameras: Omit<ISettings['cameras'], 'refreshFrequency'> & {
+    refreshFrequency: string;
+  };
+};
+
+const columns = [{value: 1}, {value: 2}, {value: 3}];
+const frequency = (input: string) => Number(input.trim().replace(',', '.'));
+
+export const Settings: NavigationFunctionComponent = ({componentId}) => {
   const styles = useStyles(({theme}) => ({
-    wrapper: {
-      flex: 1,
-      justifyContent: 'space-between',
+    tip: {fontSize: 14, lineHeight: 20, color: theme.muted, paddingBottom: 10},
+    serverHint: {
+      fontSize: 15,
+      lineHeight: 21,
+      color: theme.muted,
+      marginTop: 12,
     },
-    scrollArea: {
-      paddingVertical: 8,
-      paddingHorizontal: 16,
-      width: '100%',
-      flexGrow: 1,
-      backgroundColor: theme.background,
+    add: {
+      marginVertical: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.accentSoft,
+      borderRadius: 12,
+      minHeight: 48,
+      gap: 9,
     },
-    header: {
-      color: theme.text,
-      fontSize: 22,
-      fontWeight: 'bold',
+    addText: {
+      color: theme.link,
+      fontSize: 16,
+      fontWeight: '600',
+      flexShrink: 1,
     },
-    tip: {
-      fontSize: 10,
-      color: theme.text,
-    },
-    error: {
-      color: theme.error,
-    },
-    addServerButton: {
-      marginVertical: 8,
-      alignSelf: 'flex-start',
-    },
+    pressed: {opacity: 0.55},
   }));
   const theme = useTheme();
-
-  const formRef = useRef<FormikProps<ISettings>>(null);
-  const currentSettings = useAppSelector(selectSettings);
-  const servers = useAppSelector(selectServers);
-  const server = useAppSelector(selectServer);
+  const formRef = useRef<FormikProps<SettingsFields>>(null);
+  const current = useAppSelector(selectSettings);
   const dispatch = useAppDispatch();
   const intl = useIntl();
+  const text = (key: MessageKey) => intl.formatMessage(messages[key]);
+  const regions = useMemo(
+    () =>
+      Object.keys(messages)
+        .filter(key => key.startsWith('locale.region.option.'))
+        .map(key => ({
+          value: key.slice('locale.region.option.'.length),
+          label: intl.formatMessage(messages[key as MessageKey]),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [intl],
+  );
 
-  const settingsValidationSchema = useMemo(() => {
-    const requiredError = intl.formatMessage(messages['error.required']);
-    const noServersError = intl.formatMessage(
-      messages['servers.error.noServer'],
-    );
-    const minError = ({min}: {min: number}) =>
-      intl.formatMessage(messages['error.min'], {min});
-    const maxError = ({max}: {max: number}) =>
-      intl.formatMessage(messages['error.max'], {max});
-
-    return yup.object().shape({
-      servers: yup.array().min(1, noServersError),
-      locale: yup.object().shape({
-        region: yup.string().required(requiredError),
-        datesDisplay: yup.string().required(requiredError),
+  const schema = useMemo(() => {
+    const required = intl.formatMessage(messages['error.required']);
+    const invalidFrequency = intl.formatMessage({
+      id: 'settings.error.frequency',
+      defaultMessage: 'Enter an interval of at least 1 second.',
+    });
+    const columnCount = yup
+      .number()
+      .required(required)
+      .oneOf([1, 2, 3], required);
+    return yup.object({
+      servers: yup
+        .array()
+        .min(1, intl.formatMessage(messages['servers.error.noServer'])),
+      locale: yup.object({
+        region: yup.string().required(required),
+        datesDisplay: yup
+          .string()
+          .required(required)
+          .oneOf(['descriptive', 'numeric'], required),
       }),
-      cameras: yup.object().shape({
-        refreshFrequency: yup.number().required(requiredError).min(1, minError),
-        numColumns: yup
-          .number()
-          .required(requiredError)
-          .min(1, minError)
-          .max(3, maxError),
+      app: yup.object({
+        colorScheme: yup
+          .string()
+          .required(required)
+          .oneOf(['auto', 'light', 'dark'], required),
       }),
-      events: yup.object().shape({
-        numColumns: yup
-          .number()
-          .required(requiredError)
-          .min(1, minError)
-          .max(3, maxError),
-        photoPreference: yup.string().required(requiredError),
+      cameras: yup.object({
+        refreshFrequency: yup
+          .string()
+          .trim()
+          .required(required)
+          .test(
+            'interval',
+            invalidFrequency,
+            value =>
+              !!value &&
+              /^\d+([.,]\d+)?$/.test(value) &&
+              Number.isFinite(frequency(value)) &&
+              frequency(value) >= 1,
+          ),
+        numColumns: columnCount,
+        actionWhenPressed: yup
+          .string()
+          .required(required)
+          .oneOf(['events', 'preview'], required),
+      }),
+      events: yup.object({
+        numColumns: columnCount,
+        photoPreference: yup
+          .string()
+          .required(required)
+          .oneOf(['snapshot', 'thumbnail'], required),
       }),
     });
   }, [intl]);
 
-  const cancel = () => {
-    Navigation.dismissAllModals();
+  const close = () => {
+    Keyboard.dismiss();
+    return Navigation.dismissModal(componentId);
   };
 
-  const save = useCallback(
-    (settings: ISettings) => {
-      crashlytics().log(`Save settings`);
+  const save = (settings: SettingsFields) => {
+    if (Platform.OS !== 'ios') {
       crashlytics().setCrashlyticsCollectionEnabled(
         settings.app.sendCrashReports,
       );
-      dispatch(saveSettings(settings));
-      Keyboard.dismiss();
-      Navigation.dismissAllModals();
-    },
-    [dispatch],
-  );
-
-  const actions = useMemo(() => {
-    const cancelButton = {
-      label: intl.formatMessage(messages['action.cancel']),
-      color: theme.link,
-      onPress: cancel,
-    };
-    const saveButton = {
-      label: intl.formatMessage(messages['action.save']),
-      color: theme.link,
-      onPress: () => {
-        formRef.current?.handleSubmit();
-      },
-    };
-    return server.host ? [cancelButton, saveButton] : [saveButton];
-  }, [intl, server, formRef, theme]);
-
-  const addServer = () => {
-    Navigation.showModal({
-      component: {
-        name: 'ServerForm',
-        passProps: {
-          onSubmit: (addedServer: Server) => {
-            if (formRef.current) {
-              const updatedServers = [
-                ...formRef.current.values.servers,
-                addedServer,
-              ];
-              formRef.current.setFieldValue('servers', updatedServers);
-            }
-          },
+    }
+    dispatch(
+      saveSettings({
+        ...settings,
+        cameras: {
+          ...settings.cameras,
+          refreshFrequency: frequency(settings.cameras.refreshFrequency),
         },
-      },
-    });
+      }),
+    );
+    logDiagnostic('settings.saved', {count: settings.servers.length});
+    return close();
   };
 
-  const editServer = (server: Server, index: number) => {
+  const openServer = (server?: Server, index?: number) => {
+    Keyboard.dismiss();
     Navigation.showModal({
       component: {
         name: 'ServerForm',
         passProps: {
           server,
-          onSubmit: (modifiedServer: Server) => {
-            if (formRef.current) {
-              const updatedServers = [...formRef.current.values.servers];
-              updatedServers[index] = modifiedServer;
-              formRef.current.setFieldValue('servers', updatedServers);
+          onSubmit: (updated: Server) => {
+            const form = formRef.current;
+            if (!form) {
+              return;
             }
+            const servers = [...form.values.servers];
+            servers[index ?? servers.length] = updated;
+            form.setFieldValue('servers', servers);
           },
         },
       },
     });
   };
 
-  const removeServer = (index: number) => {
-    if (formRef.current) {
-      const updatedServers = [...formRef.current.values.servers];
-      updatedServers.splice(index, 1);
-      formRef.current.setFieldValue('servers', updatedServers);
-    }
-  };
-
   return (
-    <Formik
-      initialValues={currentSettings}
-      validationSchema={settingsValidationSchema}
+    <Formik<SettingsFields>
+      initialValues={{
+        ...current,
+        cameras: {
+          ...current.cameras,
+          refreshFrequency: String(current.cameras.refreshFrequency),
+        },
+      }}
+      validationSchema={schema}
       onSubmit={save}
       innerRef={formRef}>
-      {({values, handleBlur, handleChange, setFieldValue, errors, touched}) => (
-        <View style={styles.wrapper}>
-          <ScrollView contentContainerStyle={styles.scrollArea}>
-            <Text style={styles.header}>
-              {intl.formatMessage(messages['topBar.title'])}
-            </Text>
-            <Section header={intl.formatMessage(messages['server.header'])}>
-              {values.servers.map((server, i) => (
-                <ServerItem
-                  key={i}
-                  server={server}
-                  onPress={() => editServer(server, i)}
-                  onRemovePress={() => removeServer(i)}
-                />
-              ))}
-              {touched.servers && errors.servers && (
-                <Text style={styles.error}>{errors.servers.toString()}</Text>
-              )}
-              {values.servers.length === 0 && (
-                <Button
-                  label={intl.formatMessage(messages['action.add'])}
-                  size={Button.sizes.xSmall}
-                  color={theme.link}
-                  outlineColor={theme.link}
-                  outline
-                  style={styles.addServerButton}
-                  onPress={addServer}
-                />
-              )}
-            </Section>
-            <Section header={intl.formatMessage(messages['locale.header'])}>
-              <Label
-                text={intl.formatMessage(messages['locale.region.label'])}
-                touched={touched.locale?.region}
-                error={errors.locale?.region}>
-                <Dropdown
-                  value={values.locale.region}
-                  options={[
-                    'es_AR', // Argentina
-                    'en_AU', // Australia
-                    'de_AT', // Austria
-                    'es_BO', // Bolivia
-                    'pt_BR', // Brazil
-                    'en_CA', // Canada
-                    'fr_CA', // Canada
-                    'es_CL', // Chile
-                    'es_CO', // Columbia
-                    'es_CR', // Costa Rica
-                    'es_DO', // Dominican Republic
-                    'es_EC', // Ecuador
-                    'fr_FR', // France
-                    'de_DE', // Germany
-                    'en_GB', // Great Britain
-                    'es_GT', // Guatemala
-                    'es_HN', // Honduras
-                    'en_IE', // Ireland
-                    'it_IT', // Italy
-                    'de_LU', // Luxembourg
-                    'es_MX', // Mexico
-                    'en_NZ', // New Zealand
-                    'es_NI', // Nicaragua
-                    'es_PA', // Panama
-                    'es_PY', // Paraguay
-                    'es_PE', // Peru
-                    'pl_PL', // Poland
-                    'pt_PT', // Portugal
-                    'es_SV', // El Salvador
-                    'es_ES', // Spain
-                    'sv_SE', // Sweden
-                    'de_CH', // Switzerland
-                    'fr_CH', // Switzerland
-                    'it_CH', // Switzerland
-                    'en_US', // United States
-                    'uk_UA', // Ukraine
-                    'es_UY', // Uruguay
-                    'es_VE', // Venezuela
-                  ].map(code => ({
-                    value: code,
-                    label: intl.formatMessage(
-                      messages[`locale.region.option.${code}` as MessageKey],
-                    ),
-                  }))}
-                  onValueChange={handleChange('locale.region')}
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(messages['locale.datesDisplay.label'])}
-                touched={touched.locale?.datesDisplay}
-                error={errors.locale?.datesDisplay}>
-                <Dropdown
-                  value={values.locale.datesDisplay}
-                  options={[
-                    {
-                      value: 'descriptive',
-                      label: intl.formatMessage(
-                        messages['locale.datesDisplay.option.descriptive'],
-                      ),
-                    },
-                    {
-                      value: 'numeric',
-                      label: intl.formatMessage(
-                        messages['locale.datesDisplay.option.numeric'],
-                      ),
-                    },
-                  ]}
-                  onValueChange={handleChange('locale.datesDisplay')}
-                />
-              </Label>
-            </Section>
-            <Section header={intl.formatMessage(messages['app.header'])}>
-              <Label
-                text={intl.formatMessage(messages['app.colorScheme.label'])}
-                touched={touched.app?.colorScheme}
-                error={errors.app?.colorScheme}
-                required={true}>
-                <Dropdown
-                  value={values.app.colorScheme}
-                  options={[
-                    {
-                      value: 'auto',
-                      label: intl.formatMessage(
-                        messages['app.colorScheme.option.auto'],
-                      ),
-                    },
-                    {
-                      value: 'light',
-                      label: intl.formatMessage(
-                        messages['app.colorScheme.option.light'],
-                      ),
-                    },
-                    {
-                      value: 'dark',
-                      label: intl.formatMessage(
-                        messages['app.colorScheme.option.dark'],
-                      ),
-                    },
-                  ]}
-                  onValueChange={handleChange('app.colorScheme')}
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(
-                  messages['app.sendCrashReports.label'],
-                )}>
-                <Switch
-                  value={values.app.sendCrashReports}
-                  onValueChange={value =>
-                    setFieldValue('app.sendCrashReports', value)
-                  }
-                />
-              </Label>
-            </Section>
-            <Section header={intl.formatMessage(messages['cameras.header'])}>
-              <Label
-                text={intl.formatMessage(
-                  messages['cameras.imageRefreshFrequency.label'],
-                )}
-                touched={touched.cameras?.refreshFrequency}
-                error={errors.cameras?.refreshFrequency}>
-                <Input
-                  value={`${values.cameras.refreshFrequency || ''}`}
-                  onBlur={handleBlur('refreshFrequency')}
-                  onChangeText={value =>
-                    setFieldValue(
-                      'cameras.refreshFrequency',
-                      parseFloat(value) || null,
-                    )
-                  }
-                  keyboardType="numeric"
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(messages['cameras.liveView.label'])}>
-                <Switch
-                  value={values.cameras.liveView}
-                  onValueChange={value =>
-                    setFieldValue('cameras.liveView', value)
-                  }
-                />
-                <Text style={styles.tip}>
-                  {intl.formatMessage(messages['cameras.liveView.disclaimer'])}
+      {({
+        values,
+        handleBlur,
+        handleChange,
+        handleSubmit,
+        setFieldValue,
+        errors,
+        touched,
+        isSubmitting,
+      }) => (
+        <FormScreen
+          testID="settings"
+          title={text('topBar.title')}
+          onCancel={close}
+          onSave={() => handleSubmit()}
+          saveDisabled={isSubmitting || values.servers.length === 0}>
+          <Section header={text('server.header')}>
+            {values.servers.map((server, i) => (
+              <ServerItem
+                key={i}
+                server={server}
+                onPress={() => openServer(server, i)}
+                onRemovePress={() =>
+                  setFieldValue(
+                    'servers',
+                    values.servers.filter((_, index) => index !== i),
+                  )
+                }
+              />
+            ))}
+            {values.servers.length === 0 && (
+              <>
+                <Text style={styles.serverHint}>
+                  {intl.formatMessage(ui.noServer)}
                 </Text>
-              </Label>
-              <Label
-                text={intl.formatMessage(
-                  messages['cameras.numberOfColumns.label'],
-                )}
-                touched={touched.cameras?.numColumns}
-                error={errors.cameras?.numColumns}>
-                <Dropdown
-                  value={values.cameras.numColumns}
-                  options={[{value: 1}, {value: 2}, {value: 3}]}
-                  onValueChange={v => setFieldValue('cameras.numColumns', v)}
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(
-                  messages['cameras.actionWhenPressed.label'],
-                )}
-                touched={touched.cameras?.actionWhenPressed}
-                error={errors.cameras?.actionWhenPressed}
-                required={true}>
-                <Dropdown
-                  value={values.cameras.actionWhenPressed}
-                  options={[
-                    {
-                      value: 'events',
-                      label: intl.formatMessage(
-                        messages['cameras.actionWhenPressed.option.events'],
-                      ),
-                    },
-                    {
-                      value: 'preview',
-                      label: intl.formatMessage(
-                        messages['cameras.actionWhenPressed.option.preview'],
-                      ),
-                    },
-                  ]}
-                  onValueChange={handleChange('cameras.actionWhenPressed')}
-                />
-              </Label>
-            </Section>
-            <Section header={intl.formatMessage(messages['events.header'])}>
-              <Label
-                text={intl.formatMessage(
-                  messages['events.numberOfColumns.label'],
-                )}
-                touched={touched.events?.numColumns}
-                error={errors.events?.numColumns}>
-                <Dropdown
-                  value={values.events.numColumns}
-                  options={[{value: 1}, {value: 2}, {value: 3}]}
-                  onValueChange={v => setFieldValue('events.numColumns', v)}
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(
-                  messages['events.photoPreference.label'],
-                )}
-                touched={touched.events?.photoPreference}
-                error={errors.events?.photoPreference}>
-                <Dropdown
-                  value={values.events.photoPreference}
-                  options={[
-                    {
-                      value: 'snapshot',
-                      label: intl.formatMessage(
-                        messages['events.photoPreference.option.snapshot'],
-                      ),
-                    },
-                    {
-                      value: 'thumbnail',
-                      label: intl.formatMessage(
-                        messages['events.photoPreference.option.thumbnail'],
-                      ),
-                    },
-                  ]}
-                  onValueChange={handleChange('events.photoPreference')}
-                />
-              </Label>
-              <Label
-                text={intl.formatMessage(
-                  messages['events.lockLandscapePlaybackOrientation.label'],
-                )}>
+                <Pressable
+                  testID="settings-add-server"
+                  accessibilityRole="button"
+                  style={({pressed}) => [styles.add, pressed && styles.pressed]}
+                  onPress={() => openServer()}>
+                  <IconOutline name="plus" size={18} color={theme.link} />
+                  <Text style={styles.addText}>
+                    {intl.formatMessage({
+                      id: 'settings.action.addServer',
+                      defaultMessage: 'Add server',
+                    })}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </Section>
+          <Section header={text('locale.header')}>
+            <Dropdown
+              label={text('locale.region.label')}
+              value={values.locale.region}
+              options={regions}
+              onValueChange={handleChange('locale.region')}
+            />
+            <Dropdown
+              label={text('locale.datesDisplay.label')}
+              value={values.locale.datesDisplay}
+              options={[
+                {
+                  value: 'descriptive',
+                  label: text('locale.datesDisplay.option.descriptive'),
+                },
+                {
+                  value: 'numeric',
+                  label: text('locale.datesDisplay.option.numeric'),
+                },
+              ]}
+              onValueChange={handleChange('locale.datesDisplay')}
+            />
+          </Section>
+          <Section header={text('app.header')}>
+            <Dropdown
+              segmented
+              label={text('app.colorScheme.label')}
+              value={values.app.colorScheme}
+              options={[
+                {value: 'auto', label: text('app.colorScheme.option.auto')},
+                {value: 'light', label: text('app.colorScheme.option.light')},
+                {value: 'dark', label: text('app.colorScheme.option.dark')},
+              ]}
+              onValueChange={handleChange('app.colorScheme')}
+            />
+            {Platform.OS !== 'ios' && (
+              <Label inline text={text('app.sendCrashReports.label')}>
                 <Switch
-                  value={values.events.lockLandscapePlaybackOrientation}
-                  onValueChange={value =>
-                    setFieldValue(
-                      'events.lockLandscapePlaybackOrientation',
-                      value,
-                    )
-                  }
+                  accessibilityLabel={text('app.sendCrashReports.label')}
+                  value={values.app.sendCrashReports}
+                  onValueChange={value => {
+                    setFieldValue('app.sendCrashReports', value);
+                  }}
                 />
               </Label>
-            </Section>
-          </ScrollView>
-          <ActionBar
-            backgroundColor={theme.background}
-            keepRelative
-            actions={actions}
-          />
-        </View>
+            )}
+          </Section>
+          <Section header={text('cameras.header')}>
+            <Label
+              text={text('cameras.imageRefreshFrequency.label')}
+              touched={touched.cameras?.refreshFrequency}
+              error={errors.cameras?.refreshFrequency}>
+              <Input
+                accessibilityLabel={text('cameras.imageRefreshFrequency.label')}
+                value={values.cameras.refreshFrequency}
+                onBlur={handleBlur('cameras.refreshFrequency')}
+                onChangeText={handleChange('cameras.refreshFrequency')}
+                keyboardType="decimal-pad"
+              />
+            </Label>
+            <Label inline text={text('cameras.liveView.label')}>
+              <Switch
+                accessibilityLabel={text('cameras.liveView.label')}
+                value={values.cameras.liveView}
+                onValueChange={value => {
+                  setFieldValue('cameras.liveView', value);
+                }}
+              />
+            </Label>
+            <Text style={styles.tip}>
+              {text('cameras.liveView.disclaimer')}
+            </Text>
+            <Dropdown
+              segmented
+              label={text('cameras.numberOfColumns.label')}
+              value={values.cameras.numColumns}
+              options={columns}
+              onValueChange={value =>
+                setFieldValue('cameras.numColumns', value)
+              }
+            />
+            <Dropdown
+              label={text('cameras.actionWhenPressed.label')}
+              value={values.cameras.actionWhenPressed}
+              options={[
+                {
+                  value: 'events',
+                  label: text('cameras.actionWhenPressed.option.events'),
+                },
+                {
+                  value: 'preview',
+                  label: text('cameras.actionWhenPressed.option.preview'),
+                },
+              ]}
+              onValueChange={handleChange('cameras.actionWhenPressed')}
+            />
+          </Section>
+          <Section header={text('events.header')}>
+            <Dropdown
+              segmented
+              label={text('events.numberOfColumns.label')}
+              value={values.events.numColumns}
+              options={columns}
+              onValueChange={value => setFieldValue('events.numColumns', value)}
+            />
+            <Dropdown
+              label={text('events.photoPreference.label')}
+              value={values.events.photoPreference}
+              options={[
+                {
+                  value: 'snapshot',
+                  label: text('events.photoPreference.option.snapshot'),
+                },
+                {
+                  value: 'thumbnail',
+                  label: text('events.photoPreference.option.thumbnail'),
+                },
+              ]}
+              onValueChange={handleChange('events.photoPreference')}
+            />
+            <Label
+              inline
+              text={text('events.lockLandscapePlaybackOrientation.label')}>
+              <Switch
+                accessibilityLabel={text(
+                  'events.lockLandscapePlaybackOrientation.label',
+                )}
+                value={values.events.lockLandscapePlaybackOrientation}
+                onValueChange={value => {
+                  setFieldValue(
+                    'events.lockLandscapePlaybackOrientation',
+                    value,
+                  );
+                }}
+              />
+            </Label>
+          </Section>
+        </FormScreen>
       )}
     </Formik>
   );

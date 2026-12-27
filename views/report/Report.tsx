@@ -62,6 +62,7 @@ export const Report: NavigationFunctionComponent = ({componentId}) => {
   useEffect(() => {
     Navigation.mergeOptions(componentId, {
       topBar: {
+        visible: true,
         title: {
           text: intl.formatMessage(messages['topBar.title']),
         },
@@ -76,19 +77,13 @@ export const Report: NavigationFunctionComponent = ({componentId}) => {
     if (problem.issue.description) {
       crashlytics().log(`Description: ${problem.issue.description}`);
     }
-    const {server, ...settingsWithoutServerData} = currentSettings;
-    const settings = (
-      Object.keys(
-        settingsWithoutServerData,
-      ) as (keyof typeof settingsWithoutServerData)[]
-    ).reduce(
-      (obj, key) => ({
-        ...obj,
-        [key]: JSON.stringify(settingsWithoutServerData[key]),
-      }),
-      {},
-    );
-    await crashlytics().setAttributes(settings);
+    // Keep server profiles and their credentials out of crash reports.
+    await crashlytics().setAttributes({
+      app: JSON.stringify(currentSettings.app),
+      locale: JSON.stringify(currentSettings.locale),
+      cameras: JSON.stringify(currentSettings.cameras),
+      events: JSON.stringify(currentSettings.events),
+    });
     crashlytics().recordError(new Error('Reported by user'), 'reported');
     formRef.current?.resetForm();
     ToastAndroid.show(

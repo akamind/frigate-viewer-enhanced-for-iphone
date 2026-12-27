@@ -1,7 +1,18 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useIntl} from 'react-intl';
-import {Dimensions, FlatList, Text, ToastAndroid} from 'react-native';
-import {Navigation, NavigationFunctionComponent} from 'react-native-navigation';
+import {
+  Alert,
+  FlatList,
+  Platform,
+  Text,
+  ToastAndroid,
+  StyleSheet,
+} from 'react-native';
+import {
+  Navigation,
+  NavigationFunctionComponent,
+  OptionsModalPresentationStyle,
+} from 'react-native-navigation';
 import {useRest} from '../../helpers/rest';
 import {
   selectFiltersCameras,
@@ -12,25 +23,21 @@ import {
 import {
   selectEventsLockLandscapePlaybackOrientation,
   selectEventsNumColumns,
-  selectEventsSnapshotHeight,
   selectServer,
-  setEventSnapshotHeight,
 } from '../../store/settings';
-import {useAppDispatch, useAppSelector} from '../../store/store';
-import {
-  filterButton,
-  useEventsFilters,
-} from '../events-filters/eventsFiltersHelpers';
-import {menuButton, useMenu} from '../menu/menuHelpers';
+import {useAppSelector} from '../../store/store';
+import {EventsFilters} from '../events-filters/EventsFilters';
+import {useMenu} from '../menu/menuHelpers';
+import {logDiagnostic} from '../../helpers/diagnostics';
+import {IconButton, LoadError, Screen} from '../../components/Screen';
+import {ui} from '../../helpers/ui';
 import {CameraEvent, ICameraEvent} from './CameraEvent';
+import {EventPager, PAGE_SIZE} from './eventPager';
 import {messages} from './messages';
 import {useNoServer} from '../settings/useNoServer';
-import {Background} from '../../components/Background';
-import {useOrientation} from '../../helpers/screen';
 import {Share} from './Share';
 import {useStyles} from '../../helpers/colors';
 import {Refresh} from '../../components/Refresh';
-import {View} from 'react-native-ui-lib';
 
 export interface ICameraEventsProps {
   cameraNames?: string[];
@@ -55,7 +62,8 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
         : 'cameraEvents'
       : 'retained',
   );
-  useEventsFilters(componentId, cameraNames);
+  const [filtering, setFiltering] = useState(false);
+  const presenting = useRef(false);
 
   const styles = useStyles(({theme}) => ({
     noEvents: {
@@ -68,14 +76,11 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
   const listRef = useRef<FlatList<ICameraEvent>>(null);
   const [refreshing, setRefreshing] = useState(true);
   const [events, setEvents] = useState<ICameraEvent[]>([]);
-  const [endReached, setEndReached] = useState<boolean>(false);
-  const [snapshotDimensions, setSnapshotDimensions] =
-    useState<[number, number]>();
+  const pager = useRef<EventPager<ICameraEvent>>();
+  const [failedPage, setFailedPage] = useState<'refresh' | 'more'>();
   const [sharedEvent, setSharedEvent] = useState<ICameraEvent>();
-  const dispatch = useAppDispatch();
   const server = useAppSelector(selectServer);
   const numColumns = useAppSelector(selectEventsNumColumns);
-  const snapshotHeight = useAppSelector(selectEventsSnapshotHeight);
   const filtersCameras = useAppSelector(selectFiltersCameras);
   const filtersLabels = useAppSelector(selectFiltersLabels);
   const filtersZones = useAppSelector(selectFiltersZones);
@@ -84,54 +89,18 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
     selectEventsLockLandscapePlaybackOrientation,
   );
   const intl = useIntl();
-  const {orientation, setComponentId} = useOrientation();
   const {get} = useRest();
 
-  const filterCount = useMemo(
-    () =>
-      (filtersCameras.length || 0) +
-      (filtersLabels.length || 0) +
-      (filtersZones.length || 0) +
-      (filtersRetained ? 1 : 0),
-    [filtersCameras, filtersLabels, filtersZones],
-  );
-
-  useEffect(() => {
-    Navigation.mergeOptions(componentId, {
-      topBar: retained
-        ? {
-            title: {
-              text: intl.formatMessage(messages['topBar.retained.title']),
-            },
-            leftButtons: [menuButton],
-            rightButtons: [filterButton(filterCount)],
-          }
-        : isSpecificCamera
-        ? {
-            title: {
-              text: intl.formatMessage(
-                messages['topBar.specificCamera.title'],
-                {cameraName: cameraNames![0]},
-              ),
-            },
-            rightButtons: [filterButton(filterCount)],
-          }
-        : {
-            title: {
-              text: intl.formatMessage(messages['topBar.general.title']),
-            },
-            leftButtons: [menuButton],
-            rightButtons: [filterButton(filterCount)],
-          },
-    });
-  }, [componentId, intl, cameraNames, filterCount]);
-
-  useEffect(() => {
-    Navigation.updateProps('FilterButton', {
-      count: filterCount,
-    });
-  }, [filterCount]);
-
+  const filterCount =
+    (cameraNames ? 0 : filtersCameras.length) +
+    filtersLabels.length +
+    filtersZones.length +
+    (!retained && filtersRetained ? 1 : 0);
+  const title = retained
+    ? intl.formatMessage(messages['topBar.retained.title'])
+    : isSpecificCamera
+    ? cameraNames![0]
+    : intl.formatMessage(messages['topBar.general.title']);
   const eventsQueryParams = useMemo(
     () => ({
       ...(cameraNames
@@ -141,152 +110,241 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
         : {}),
       ...(filtersLabels.length > 0 ? {labels: filtersLabels.join(',')} : {}),
       ...(filtersZones.length > 0 ? {zones: filtersZones.join(',')} : {}),
-      ...(!refreshing && events.length > 0
-        ? {before: `${events[events.length - 1].start_time}`}
-        : {}),
-      favorites: retained || filtersRetained ? '1' : '0',
-      limit: '100',
+      ...(retained || filtersRetained ? {favorites: '1'} : {}),
+      limit: String(PAGE_SIZE),
       include_thumbnails: '0',
     }),
     [
       cameraNames,
-      events,
+      retained,
       filtersCameras,
       filtersLabels,
       filtersZones,
       filtersRetained,
-      refreshing,
     ],
   );
 
-  const watchEndReached = (data: ICameraEvent[]) => {
-    if (data.length === 0) {
-      setEndReached(true);
+  const loadPage = async (first: boolean) => {
+    if (first) {
+      setFailedPage(undefined);
+      pager.current = new EventPager<ICameraEvent>();
+      setRefreshing(true);
+    }
+    const current = pager.current;
+    if (!current) {
+      return;
+    }
+
+    try {
+      const page = await current.next(before =>
+        get<ICameraEvent[]>(server, 'events', {
+          queryParams: {
+            ...eventsQueryParams,
+            ...(before !== undefined ? {before: String(before)} : {}),
+          },
+        }),
+      );
+      if (!page || current !== pager.current) {
+        return;
+      }
+      logDiagnostic(first ? 'events.loaded' : 'events.page', {
+        count: page.length,
+      });
+      setFailedPage(undefined);
+      if (first) {
+        setEvents(page);
+        listRef.current?.scrollToOffset({offset: 0, animated: false});
+      } else if (page.length) {
+        setEvents(previous => [...previous, ...page]);
+      }
+    } catch {
+      if (current === pager.current) {
+        logDiagnostic('events.load.error', {}, 'error');
+        setFailedPage(first ? 'refresh' : 'more');
+      }
+    } finally {
+      if (first && current === pager.current) {
+        setRefreshing(false);
+      }
     }
   };
 
   const refresh = () => {
-    setEndReached(false);
-    setRefreshing(true);
-  };
-
-  useEffect(() => {
     if (server.host) {
-      if (refreshing) {
-        get<ICameraEvent[]>(server, `events`, {queryParams: eventsQueryParams})
-          .then(data => {
-            watchEndReached(data);
-            setEvents(data);
-            if (data.length > 0) {
-              listRef.current?.scrollToIndex({index: 0});
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            setRefreshing(false);
-          });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshing]);
-
-  const loadMore = () => {
-    if (!endReached) {
-      get<ICameraEvent[]>(server, `events`, {
-        queryParams: eventsQueryParams,
-      }).then(data => {
-        watchEndReached(data);
-        setEvents([...events, ...data]);
-      });
+      loadPage(true);
     }
   };
 
   useEffect(() => {
-    refresh();
+    setEvents([]);
+    if (server.host) {
+      refresh();
+    } else {
+      setFailedPage(undefined);
+      setRefreshing(false);
+    }
+    return () => {
+      pager.current = undefined;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersCameras, filtersLabels, filtersZones, filtersRetained]);
+  }, [server, eventsQueryParams]);
 
-  const onDelete = (deletedIds: string[]) => {
-    setEvents(events.filter(event => !deletedIds.includes(event.id)));
-  };
+  const onDelete = useCallback((ids: string[]) => {
+    setEvents(previous => previous.filter(event => !ids.includes(event.id)));
+  }, []);
+  const onRetain = useCallback(
+    (id: string, value: boolean) => {
+      if (!value && (retained || filtersRetained)) onDelete([id]);
+      else
+        setEvents(previous =>
+          previous.map(event =>
+            event.id === id ? {...event, retain_indefinitely: value} : event,
+          ),
+        );
+    },
+    [retained, filtersRetained, onDelete],
+  );
 
-  const onSnapshotDimensions = (width: number, height: number) => {
-    if (!snapshotDimensions) {
-      setSnapshotDimensions([width, height]);
-    }
-  };
-
-  useEffect(() => {
-    if (snapshotDimensions) {
-      const [width, height] = snapshotDimensions;
-      const proportion = height / width;
-      const windowWidth = Dimensions.get('window').width;
-      const newHeight = (windowWidth * proportion) / numColumns;
-      if (newHeight !== snapshotHeight) {
-        dispatch(setEventSnapshotHeight(newHeight));
-      }
-    }
-  }, [snapshotDimensions, numColumns, orientation]);
-
-  const showEventClip = (event: ICameraEvent) => {
-    if (event.has_clip) {
-      Navigation.showModal({
-        component: {
-          name: 'CameraEventClip',
-          passProps: {
-            event,
-          },
-          options: {
-            layout: {
-              orientation: [
-                lockLandscapePlaybackOrientation ? 'sensorLandscape' : 'sensor',
-              ],
+  const showEventClip = useCallback(
+    (event: ICameraEvent) => {
+      if (presenting.current) return;
+      if (event.has_clip) {
+        presenting.current = true;
+        logDiagnostic('clip.open');
+        Navigation.showModal({
+          component: {
+            name: 'CameraEventClip',
+            passProps: {
+              event,
+              appeared: Platform.OS !== 'ios',
+            },
+            options: {
+              // Mount the loading view before the presentation callback
+              // updates its props, even on the first cold start.
+              animations: Platform.select({
+                ios: {showModal: {enter: {waitForRender: true}}},
+              }),
+              modalPresentationStyle:
+                Platform.OS === 'ios'
+                  ? OptionsModalPresentationStyle.fullScreen
+                  : undefined,
+              layout: {
+                orientation:
+                  Platform.OS === 'ios'
+                    ? lockLandscapePlaybackOrientation
+                      ? ['landscape']
+                      : ['portrait', 'landscape']
+                    : [
+                        lockLandscapePlaybackOrientation
+                          ? 'sensorLandscape'
+                          : 'sensor',
+                      ],
+              },
             },
           },
-        },
-      }).then(componentId => {
-        setComponentId(componentId);
-      });
-    } else {
-      ToastAndroid.showWithGravity(
-        intl.formatMessage(messages['toast.noClip']),
-        ToastAndroid.LONG,
-        ToastAndroid.TOP,
-      );
-    }
-  };
+        })
+          .then(modalId => {
+            if (Platform.OS === 'ios') {
+              Navigation.updateProps(modalId, {event, appeared: true});
+            }
+            logDiagnostic('clip.presented');
+          })
+          .catch(() => {
+            logDiagnostic('clip.presentation.error', {}, 'error');
+            Alert.alert(intl.formatMessage(messages['clip.layoutError']));
+          })
+          .finally(() => {
+            presenting.current = false;
+          });
+      } else {
+        const message = intl.formatMessage(messages['toast.noClip']);
+        if (Platform.OS === 'android') {
+          ToastAndroid.showWithGravity(
+            message,
+            ToastAndroid.LONG,
+            ToastAndroid.TOP,
+          );
+        } else {
+          Alert.alert(message);
+        }
+      }
+    },
+    [intl, lockLandscapePlaybackOrientation],
+  );
 
   return (
-    <Background>
-      {!refreshing && events.length === 0 && (
-        <View>
-          <Refresh refreshing={refreshing} onRefresh={refresh} />
-          <Text style={styles.noEvents}>
-            {intl.formatMessage(messages['noEvents'])}
-          </Text>
-        </View>
+    <Screen
+      title={title}
+      componentId={componentId}
+      back={!!isSpecificCamera}
+      subtitle={
+        isSpecificCamera
+          ? intl.formatMessage(messages['topBar.general.title'])
+          : undefined
+      }
+      right={
+        <IconButton
+          name="filter"
+          testID="nav-filter"
+          label={intl.formatMessage(ui.filter)}
+          count={filterCount}
+          onPress={() => setFiltering(true)}
+        />
+      }
+      onRefresh={refresh}
+      busy={refreshing}>
+      {filtering && (
+        <EventsFilters
+          viewedCameraNames={cameraNames}
+          retained={retained}
+          close={() => setFiltering(false)}
+        />
       )}
       <FlatList
+        key={numColumns}
+        ListEmptyComponent={
+          !refreshing && !failedPage ? (
+            <Text style={styles.noEvents}>
+              {intl.formatMessage(messages['noEvents'])}
+            </Text>
+          ) : null
+        }
         ref={listRef}
         data={events}
         renderItem={({item}) => (
           <CameraEvent
-            {...item}
-            componentId={componentId}
+            event={item}
+            onRetain={onRetain}
             onDelete={onDelete}
-            onSnapshotDimensions={onSnapshotDimensions}
             onEventPress={showEventClip}
             onShare={setSharedEvent}
           />
         )}
         keyExtractor={data => data.id}
-        initialNumToRender={30}
-        onEndReached={loadMore}
+        contentContainerStyle={s.content}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
+        onEndReached={
+          refreshing || failedPage ? undefined : () => loadPage(false)
+        }
+        ListFooterComponent={
+          failedPage ? (
+            <LoadError retry={() => loadPage(failedPage === 'refresh')} />
+          ) : null
+        }
         onEndReachedThreshold={0.5}
         numColumns={numColumns}
         refreshControl={<Refresh refreshing={refreshing} onRefresh={refresh} />}
       />
-      <Share event={sharedEvent} onDismiss={() => setSharedEvent(undefined)} />
-    </Background>
+      {sharedEvent && (
+        <Share
+          event={sharedEvent}
+          onDismiss={() => setSharedEvent(undefined)}
+        />
+      )}
+    </Screen>
   );
 };
+
+const s = StyleSheet.create({content: {padding: 6, paddingBottom: 24}});

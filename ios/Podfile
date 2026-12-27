@@ -5,7 +5,8 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
-platform :ios, min_ios_version_supported
+ios_minimum = '15.0'
+platform :ios, ios_minimum
 prepare_react_native_project!
 
 linkage = ENV['USE_FRAMEWORKS']
@@ -36,5 +37,15 @@ target 'FrigateViewer' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Older React Native pods declare targets below the Xcode 27 SDK range.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        version = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if version && Gem::Version.new(version) < Gem::Version.new(ios_minimum)
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = ios_minimum
+        end
+      end
+    end
   end
 end

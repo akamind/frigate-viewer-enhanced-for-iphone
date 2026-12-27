@@ -1,108 +1,172 @@
-import React, {FC, useMemo} from 'react';
-import {useIntl} from 'react-intl';
-import {ScrollView} from 'react-native';
+import React, {FC, useState} from 'react';
 import {
-  selectAvailableCameras,
-  selectAvailableLabels,
-  selectAvailableZones,
-  selectFiltersCameras,
-  selectFiltersLabels,
-  selectFiltersRetained,
-  selectFiltersZones,
-  setFiltersCameras,
-  setFiltersLabels,
-  setFiltersRetained,
-  setFiltersZones,
+  Modal,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import {useIntl} from 'react-intl';
+import {useAppDispatch, useAppSelector} from '../../store/store';
+import {
+  selectAvailable,
+  selectFilters,
+  applyEventFilters,
 } from '../../store/events';
-import {useAppSelector} from '../../store/store';
-import {Filters, IFilter, SectionHeader} from './Filters';
+import {useTheme} from '../../helpers/colors';
+import {ui} from '../../helpers/ui';
 import {messages} from './messages';
-import {Section} from '../../components/forms/Section';
-import {FilterSwitch} from './FilterSwitch';
-import {useStyles} from '../../helpers/colors';
+import {ActionButton, IconButton} from '../../components/Screen';
 
-interface IEventsFiltersProps {
+interface Props {
   viewedCameraNames?: string[];
+  retained?: boolean;
+  close: () => void;
 }
-
-export const EventsFilters: FC<IEventsFiltersProps> = ({viewedCameraNames}) => {
-  const styles = useStyles(({theme}) => ({
-    wrapper: {
-      backgroundColor: theme.background,
-      width: '100%',
-      height: '100%',
-    },
-  }));
-
-  const availableCameras = useAppSelector(selectAvailableCameras);
-  const filtersCameras = useAppSelector(selectFiltersCameras);
-  const availableLabels = useAppSelector(selectAvailableLabels);
-  const filtersLabels = useAppSelector(selectFiltersLabels);
-  const availableZones = useAppSelector(selectAvailableZones);
-  const filtersZones = useAppSelector(selectFiltersZones);
-  const filtersRetained = useAppSelector(selectFiltersRetained);
-  const intl = useIntl();
-
-  const cameras: IFilter[] = useMemo(
-    () =>
-      availableCameras.map(cameraName => ({
-        name: cameraName,
-        selected: (viewedCameraNames
-          ? viewedCameraNames
-          : filtersCameras
-        ).includes(cameraName),
-      })),
-    [availableCameras, filtersCameras, viewedCameraNames],
-  );
-
-  const labels: IFilter[] = useMemo(
-    () =>
-      availableLabels.map(cameraName => ({
-        name: cameraName,
-        selected: filtersLabels.includes(cameraName),
-      })),
-    [availableLabels, filtersLabels],
-  );
-
-  const zones: IFilter[] = useMemo(
-    () =>
-      availableZones.map(cameraName => ({
-        name: cameraName,
-        selected: filtersZones.includes(cameraName),
-      })),
-    [availableZones, filtersZones],
-  );
-
+export const EventsFilters: FC<Props> = ({
+  viewedCameraNames,
+  retained,
+  close,
+}) => {
+  const available = useAppSelector(selectAvailable);
+  const filters = useAppSelector(selectFilters);
+  const [draft, setDraft] = useState(filters);
+  const theme = useTheme();
+  const {formatMessage: t} = useIntl();
+  const dispatch = useAppDispatch();
+  const apply = () => {
+    dispatch(applyEventFilters(draft));
+    close();
+  };
+  const clear = () =>
+    setDraft({
+      cameras: viewedCameraNames ? filters.cameras : [],
+      zones: [],
+      labels: [],
+      retained: retained ? filters.retained : false,
+    });
   return (
-    <ScrollView style={[styles.wrapper]}>
-      <Filters
-        header={intl.formatMessage(messages['cameras.title'])}
-        items={cameras}
-        disabled={viewedCameraNames !== undefined}
-        actionOnFilter={setFiltersCameras}
-      />
-      <Filters
-        header={intl.formatMessage(messages['labels.title'])}
-        items={labels}
-        actionOnFilter={setFiltersLabels}
-      />
-      <Filters
-        header={intl.formatMessage(messages['zones.title'])}
-        items={zones}
-        actionOnFilter={setFiltersZones}
-      />
-      <Section
-        header={
-          <SectionHeader
-            label={intl.formatMessage(messages['miscellaneous.title'])}
+    <Modal
+      visible
+      transparent={false}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={close}>
+      <SafeAreaView style={{flex: 1, backgroundColor: theme.surface}}>
+        <View style={s.head}>
+          <IconButton label={t(ui.close)} name="close" onPress={close} />
+          <Text style={[s.title, {color: theme.text}]}>{t(ui.filter)}</Text>
+          <Pressable accessibilityRole="button" style={s.clear} onPress={clear}>
+            <Text style={[s.button, {color: theme.link}]}>{t(ui.clear)}</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={s.content}>
+          {(['cameras', 'labels', 'zones'] as const).map(key => {
+            const locked = key === 'cameras' && viewedCameraNames;
+            const entries =
+              locked || Array.from(new Set([...available[key], ...draft[key]]));
+            if (!entries.length) return null;
+            return (
+              <View key={key}>
+                <Text style={[s.section, {color: theme.text}]}>
+                  {t(messages[`${key}.title` as const])}
+                </Text>
+                <View style={s.chips}>
+                  {entries.map(item => {
+                    const values = draft[key];
+                    const checked = !!locked || values.includes(item);
+                    return (
+                      <Pressable
+                        key={item}
+                        disabled={!!locked}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{checked, disabled: !!locked}}
+                        onPress={() =>
+                          setDraft({
+                            ...draft,
+                            [key]: checked
+                              ? values.filter(v => v !== item)
+                              : [...values, item],
+                          })
+                        }
+                        style={({pressed}) => [
+                          s.chip,
+                          {
+                            opacity: pressed ? 0.65 : 1,
+                            backgroundColor: checked
+                              ? theme.accentSoft
+                              : theme.background,
+                            borderColor: checked ? theme.link : theme.border,
+                          },
+                        ]}>
+                        <Text
+                          style={[
+                            s.button,
+                            {color: checked ? theme.link : theme.text},
+                          ]}>
+                          {checked ? '✓  ' : ''}
+                          {item}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+          {!retained && (
+            <View style={[s.switch, {borderColor: theme.border}]}>
+              <Text style={[s.section, {color: theme.text, flex: 1}]}>
+                {t(messages['miscellaneous.retained.label'])}
+              </Text>
+              <Switch
+                value={draft.retained}
+                accessibilityLabel={t(messages['miscellaneous.retained.label'])}
+                onValueChange={value => setDraft({...draft, retained: value})}
+              />
+            </View>
+          )}
+        </ScrollView>
+        <View style={s.apply}>
+          <ActionButton
+            testID="apply-filters"
+            label={t(ui.apply)}
+            onPress={apply}
           />
-        }>
-        <FilterSwitch
-          label={intl.formatMessage(messages['miscellaneous.retained.label'])}
-          value={filtersRetained}
-          actionOnChange={setFiltersRetained}
-        />
-      </Section>
-    </ScrollView>
+        </View>
+      </SafeAreaView>
+    </Modal>
   );
 };
+const s = StyleSheet.create({
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  title: {flex: 1, fontSize: 21, fontWeight: '700', marginLeft: 8},
+  clear: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 12},
+  content: {paddingHorizontal: 20, gap: 24, paddingBottom: 30, paddingTop: 10},
+  section: {fontSize: 17, fontWeight: '600'},
+  chips: {flexDirection: 'row', gap: 9, flexWrap: 'wrap', marginTop: 12},
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 13,
+    justifyContent: 'center',
+  },
+  switch: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  button: {fontSize: 15, fontWeight: '500'},
+  apply: {paddingVertical: 12},
+});

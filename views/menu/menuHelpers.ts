@@ -1,6 +1,6 @@
 import {useEffect} from 'react';
 import {Navigation, OptionsTopBarButton} from 'react-native-navigation';
-import crashlytics from '@react-native-firebase/crashlytics';
+import {logDiagnostic} from '../../helpers/diagnostics';
 
 export type MenuId =
   | 'camerasList'
@@ -8,6 +8,7 @@ export type MenuId =
   | 'retained'
   | 'storage'
   | 'system'
+  | 'diagnostics'
   | 'logs'
   | 'settings'
   | 'author'
@@ -22,26 +23,9 @@ export const useSelectedMenuItem = (current?: MenuId) => {
 };
 
 export const useMenu = (componentId: string, current?: MenuId) => {
-  crashlytics().log(`View change: ${current}`);
   useSelectedMenuItem(current);
-
   useEffect(() => {
-    Navigation.mergeOptions(componentId, {
-      sideMenu: {
-        left: {
-          enabled: true,
-        },
-      },
-    });
-    return () => {
-      Navigation.mergeOptions(componentId, {
-        sideMenu: {
-          left: {
-            enabled: false,
-          },
-        },
-      });
-    };
+    if (current) logDiagnostic('menu.' + current);
   }, [componentId, current]);
 };
 

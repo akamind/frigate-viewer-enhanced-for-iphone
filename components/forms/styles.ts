@@ -3,14 +3,14 @@ import {useStyles} from '../../helpers/colors';
 export const useFormsStyles = () =>
   useStyles(({theme}) => ({
     input: {
-      borderBottomWidth: 2,
+      minHeight: 46,
+      borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: 5,
+      borderRadius: 10,
       backgroundColor: theme.background,
-      paddingHorizontal: 4,
-      paddingVertical: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
     },
-    inputText: {
-      color: theme.text,
-    },
+    focused: {borderColor: theme.link},
+    inputText: {color: theme.text, fontSize: 16},
   }));

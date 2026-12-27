@@ -6,6 +6,9 @@ import {useMemo} from 'react';
 const defaultColorScheme = 'light';
 
 type ColorName =
+  | 'surface'
+  | 'muted'
+  | 'accentSoft'
   | 'background'
   | 'text'
   | 'link'
@@ -30,33 +33,39 @@ export const palette = {
 };
 
 const lightTheme: Theme = {
-  background: palette.white,
-  text: palette.darkgray,
-  link: palette.blue,
-  border: '#00000088',
-  highlighted: '#f5f5f5',
-  disabled: '#888',
-  overlay: '#ffffff88',
-  error: 'red',
-  tableColumnHeaderBg: '#ddd',
-  tableRowHeaderBg: '#eee',
-  tableCellBg: palette.white,
-  tableText: palette.black,
+  background: '#F1F4F8',
+  surface: '#FFFFFF',
+  text: '#142236',
+  link: '#095CC7',
+  muted: '#53657D',
+  accentSoft: '#E4F0FF',
+  border: '#D5DEE9',
+  highlighted: '#E6ECF4',
+  disabled: '#687B91',
+  overlay: '#081B3466',
+  error: '#BC263B',
+  tableColumnHeaderBg: '#DCE6F1',
+  tableRowHeaderBg: '#EBF0F7',
+  tableCellBg: '#FFFFFF',
+  tableText: '#142236',
 };
 
 const darkTheme: Theme = {
-  background: palette.darkgray,
-  text: palette.white,
-  link: palette.lightblue,
-  border: '#ffffff88',
-  highlighted: '#353535',
-  disabled: '#888',
-  overlay: '#00000088',
-  error: 'red',
-  tableColumnHeaderBg: '#111',
-  tableRowHeaderBg: '#333',
-  tableCellBg: '#222',
-  tableText: palette.white,
+  background: '#0A111C',
+  surface: '#141F30',
+  text: '#F2F6FB',
+  link: '#79BFFF',
+  muted: '#A6B8D0',
+  accentSoft: '#173A5F',
+  border: '#304159',
+  highlighted: '#233146',
+  disabled: '#91A1B6',
+  overlay: '#00000099',
+  error: '#FF8996',
+  tableColumnHeaderBg: '#293D57',
+  tableRowHeaderBg: '#213249',
+  tableCellBg: '#141F30',
+  tableText: '#F2F6FB',
 };
 
 export const useAppColorScheme = () => {

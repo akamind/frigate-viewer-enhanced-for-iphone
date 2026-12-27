@@ -50,6 +50,12 @@ export const eventsStore = createSlice({
     setAvailableZones: (state, action: PayloadAction<string[]>) => {
       state.available.zones = action.payload;
     },
+    applyEventFilters: (
+      state,
+      action: PayloadAction<IEventsState['filters']>,
+    ) => {
+      state.filters = action.payload;
+    },
     setFiltersCameras: (state, action: PayloadAction<string[]>) => {
       state.filters.cameras = action.payload;
     },
@@ -73,10 +79,11 @@ export const {
   setAvailableCameras,
   setAvailableLabels,
   setAvailableZones,
+  applyEventFilters,
   setFiltersCameras,
   setFiltersLabels,
   setFiltersZones,
-  setFiltersRetained
+  setFiltersRetained,
 } = eventsStore.actions;
 
 /**

@@ -1,27 +1,48 @@
-import React, {FC} from 'react';
-import {StyleSheet, Text, TextInputProps, View} from 'react-native';
+import React, {FC, PropsWithChildren} from 'react';
+import {Text, View} from 'react-native';
 import {useStyles} from '../../helpers/colors';
 
-export interface ISectionProps extends TextInputProps {
+interface ISectionProps {
   header: string | JSX.Element;
 }
 
-export const Section: FC<ISectionProps> = ({header, children}) => {
+export const Section: FC<PropsWithChildren<ISectionProps>> = ({
+  header,
+  children,
+}) => {
   const styles = useStyles(({theme}) => ({
-    wrapper: {
-      marginVertical: 10,
-    },
+    wrapper: {marginTop: 22},
     header: {
-      fontSize: 18,
+      fontSize: 14,
       fontWeight: '600',
-      color: theme.text,
+      color: theme.muted,
+      marginLeft: 10,
+      marginBottom: 7,
     },
+    group: {
+      backgroundColor: theme.surface,
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 4,
+    },
+    custom: {marginVertical: 10},
   }));
+
+  if (typeof header !== 'string') {
+    return (
+      <View style={styles.custom}>
+        {header}
+        {children}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.header}>{header}</Text>
-      {children}
+      <Text accessibilityRole="header" style={styles.header}>
+        {header}
+      </Text>
+      <View style={styles.group}>{children}</View>
     </View>
   );
 };

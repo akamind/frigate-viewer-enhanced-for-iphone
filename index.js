@@ -7,7 +7,8 @@ import {CameraEventClip} from './views/camera-event-clip/CameraEventClip';
 import {CameraPreview} from './views/camera-preview/CameraPreview';
 import {CameraEvents} from './views/camera-events/CameraEvents';
 import {CamerasList} from './views/cameras-list/CamerasList';
-import {EventsFilters} from './views/events-filters/EventsFilters';
+import {Diagnostics} from './views/logs/Diagnostics';
+import {registerDiagnostics} from './helpers/diagnosticsNative';
 import {Menu} from './views/menu/Menu';
 import {Settings} from './views/settings/Settings';
 import {withRedux} from './helpers/redux';
@@ -16,6 +17,8 @@ import {Logs} from './views/logs/Logs';
 import {Storage} from './views/storage/Storage';
 import {System} from './views/system/System';
 import {ServerForm} from './views/settings/ServerForm';
+
+registerDiagnostics();
 
 const registerComponent = (name, component, decorators = []) => {
   Navigation.registerComponent(
@@ -48,10 +51,7 @@ registerComponent('Menu', Menu, [
   withTranslations,
   withRedux,
 ]);
-registerComponent('EventsFilters', EventsFilters, [
-  withTranslations,
-  withRedux,
-]);
+registerComponent('Diagnostics', Diagnostics, viewDecorators);
 registerComponent('TopBarButton', TopBarButton);
 
 Navigation.events().registerAppLaunchedListener(() => {
@@ -76,18 +76,9 @@ Navigation.events().registerAppLaunchedListener(() => {
             name: 'Menu',
           },
         },
-        right: {
-          component: {
-            id: 'EventsFilters',
-            name: 'EventsFilters',
-          },
-        },
         options: {
           sideMenu: {
             left: {
-              enabled: false,
-            },
-            right: {
               enabled: false,
             },
           },
@@ -102,6 +93,7 @@ Navigation.setDefaultOptions({
     backgroundColor: 'black',
   },
   topBar: {
+    visible: false,
     title: {
       color: 'white',
     },
