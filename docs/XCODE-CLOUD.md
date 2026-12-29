@@ -20,7 +20,7 @@ O fluxo de iPhone usa o workspace `ios/FrigateViewer.xcworkspace` e o esquema co
 1. No App Store Connect, abra o app e selecione **Xcode Cloud → Settings → Build Number**. Em **Next Build Number**, defina o primeiro número livre maior que os já usados. Para a versão 1.1.0, o build 2 já foi enviado. Use no mínimo 3 e preserve um número maior se o contador já avançou.
 2. Em **Workflows**, edite o fluxo. Troque **Build** por **Archive** para iOS e selecione o esquema FrigateViewer. Em **Deployment Preparation** selecione **TestFlight (Internal Testing Only)**.
 3. Adicione **Post-Actions → TestFlight Internal Testing** e selecione somente o grupo interno autorizado. Salve e inicie uma execução manual na branch de distribuição.
-4. Confira a versão e o grupo na aba TestFlight. Se a Apple solicitar a declaração de criptografia, responda considerando as bibliotecas incluídas. O script não envia essa declaração.
+4. Confira a versão e o grupo na aba TestFlight. O `Info.plist` mantém `ITSAppUsesNonExemptEncryption` como `false`, conforme a declaração do build interno 1.1.0 (2). Revise a declaração antes de alterar o uso de criptografia, as bibliotecas ou o escopo de distribuição.
 
 ## Manutenção
 
