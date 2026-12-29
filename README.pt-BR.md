@@ -29,7 +29,7 @@ O painel pode preparar **até duas câmeras visíveis** sem som. O nome da conex
 
 ## Como usar
 
-1. No Mac, [baixe e extraia o código](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/archive/refs/heads/enhanced.zip). Na pasta do projeto, execute `zsh ./Preparar-iPhone.command` e siga o [guia de instalação e assinatura](INSTALAR-iPhone.md). Você precisa do Xcode e de um iPhone com iOS 15 ou superior.
+1. No Mac, [baixe e extraia o código](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/archive/refs/heads/ios/xcode-cloud.zip). Na pasta do projeto, execute `zsh ./Preparar-iPhone.command` e siga o [guia de instalação e assinatura](INSTALAR-iPhone.md). Você precisa do Xcode e de um iPhone com iOS 15 ou superior.
 2. Abra **Frigate Local**, adicione o servidor em **Configurações** e salve. A instalação da App Store continua separada.
 3. Toque no vídeo para abrir **Ao vivo**. Deslize sobre a imagem **para a direita →** para ver **Eventos** ou **para a esquerda ←** para abrir **Gravações**. Tocar no nome também abre os eventos.
 4. Em **Gravações**, toque em **Última gravação disponível**, use os atalhos de 5, 15, 30 ou 60 minutos ou escolha até 24 horas. Cada trecho tem até cinco minutos. Períodos sem movimento exigem gravação contínua mantida pelo Frigate.

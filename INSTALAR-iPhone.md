@@ -2,11 +2,13 @@
 
 Esta versão do **Frigate Viewer Enhanced for iPhone** aparece no iPhone como **Frigate Local**. A base é o [código público de 8 de junho de 2026](https://github.com/sp-engineering/frigate-viewer/commit/0aa7954f79c700c71a7399606030fce51df851b3). Recursos de versões posteriores da App Store podem faltar. Configure seu servidor no primeiro uso.
 
+Para distribuir pelo TestFlight, veja [Xcode Cloud](docs/XCODE-CLOUD.md).
+
 ## Instalar
 
 1. Se esta for uma nova cópia ou o Xcode estiver ausente, abra **Preparar-iPhone.command** pelo Finder. Se necessário, ele abre o [Xcode na App Store](https://apps.apple.com/br/app/xcode/id497799835). Clique em **Obter** e **Instalar** e volte ao Terminal quando o download terminar.
 2. Abra o Xcode e conclua a configuração inicial com suporte ao iOS. Adicione sua conta Apple em **Xcode → Settings → Apple Accounts**. Siga as instruções do Terminal. O script usa Node.js 18 ou superior, npm, Ruby e Bundler, instala as dependências e abre o projeto. Se o Finder bloquear a execução, abra o Terminal na pasta do projeto e rode `zsh ./Preparar-iPhone.command`.
-3. Com as dependências prontas, abra diretamente `ios/FrigateViewer.xcworkspace`. No Xcode, selecione o projeto azul **FrigateViewer**, o target **FrigateViewer** e **Signing & Capabilities**. Ative **Automatically manage signing** e escolha seu **Team**. Troque o identificador de exemplo `org.example.frigateviewer.enhanced` por um identificador único que você controla. Mantenha suas configurações de assinatura fora dos commits.
+3. Com as dependências prontas, abra diretamente `ios/FrigateViewer.xcworkspace`. No Xcode, selecione o projeto azul **FrigateViewer**, o target **FrigateViewer** e **Signing & Capabilities**. Ative **Automatically manage signing** e escolha seu **Team**. Para atualizações, mantenha o identificador e a equipe originais. Para uma cópia independente, use um identificador da sua equipe. Mantenha suas configurações de assinatura fora dos commits.
 4. Conecte seu iPhone com iOS 15 ou superior. Confirme a confiança no Mac caso o iPhone pergunte. Em **Ajustes → Privacidade e Segurança → Modo de Desenvolvedor**, ative o modo, reinicie e confirme no iPhone. Selecione o aparelho no Xcode e pressione **⌘R**. O esquema compartilhado usa **Release** com o JavaScript dentro do aplicativo.
 5. Abra **Frigate Local**, permita o acesso à rede local se for usar o servidor pela rede interna e configure a conexão. O app da loja permanece como estava.
 

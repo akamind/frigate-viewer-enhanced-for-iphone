@@ -34,8 +34,6 @@
 		</dict>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Conectar ao seu servidor Frigate para exibir câmeras e clipes na rede local.</string>
-		<key>NSLocationWhenInUseUsageDescription</key>
-		<string />
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

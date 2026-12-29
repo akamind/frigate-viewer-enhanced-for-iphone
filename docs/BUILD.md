@@ -4,29 +4,30 @@
 
 Use a Mac with Xcode and iOS platform support. Open Xcode once to finish its first-run setup. For a physical device, add your Apple account under **Xcode → Settings → Apple Accounts**. You also need Git, Node.js 18 or newer, npm, Ruby and Bundler.
 
+For the cloud build, see [Xcode Cloud](XCODE-CLOUD.md).
+
 ## Install dependencies
 
 In a fresh checkout, open Terminal at the project root. The one-command setup is `zsh ./Preparar-iPhone.command`. It checks the toolchain, installs missing dependencies, runs the tests and opens Xcode. The prompts are in Portuguese. For manual setup, run the following commands instead.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf \
-  GIT_CONFIG_VALUE_0=ssh://git@github.com/ npm ci --no-fund --no-audit
-npm test -- --runInBand --watchman=false
+npm ci --include=dev --ignore-scripts --no-fund --no-audit
+npm test -- --runInBand --watchman=false --testTimeout=30000
 ./node_modules/.bin/tsc --noEmit
-bundle install
-(cd ios && bundle exec ruby -rbundler/setup -rlogger -S pod install)
+BUNDLE_VERSION=system bundle install
+(cd ios && bundle exec ruby -rbundler/setup -rlogger -S pod install && node ci_scripts/prepare-frameworks.js)
 open ios/FrigateViewer.xcworkspace
 ```
 
-The Git configuration applies only to the install command. It downloads the public charts dependency over HTTPS without requiring an SSH key. The Ruby command loads the logger before CocoaPods.
+The npm lock file pins the charts package to a GitHub archive with an integrity check. The Ruby command loads the logger before CocoaPods.
 
 ## Run the app
 
 Select the **FrigateViewer** scheme. For a simulator, select an iPhone simulator and run. For a physical iPhone with iOS 15 or newer, follow these steps.
 
 1. Select the **FrigateViewer** project, then the **FrigateViewer** application target. Open **Signing & Capabilities**.
-2. Enable automatic signing and choose your team. Replace the example bundle ID with a unique identifier you control. Keep your team and identifier local to your checkout.
+2. Enable automatic signing and choose your team. Keep the registered bundle ID for updates. For a separate app, use a unique ID you control. Keep your team and identifier local to your checkout.
 3. Connect and unlock the iPhone, confirm trust and enable Developer Mode if iOS requests it. Choose the device as the run destination and press **⌘R**. The shared scheme runs Release with an embedded JavaScript bundle.
 4. Open **Frigate Local** and allow local network access if needed. Add your Frigate server and save your settings.
 

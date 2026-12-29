@@ -1,0 +1,3 @@
+// Keep the local signing team out of the repository.
+#include? "Signing.local.xcconfig"
+RCT_NO_LAUNCH_PACKAGER[config=Release] = 1

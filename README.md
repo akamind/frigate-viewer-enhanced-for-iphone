@@ -53,9 +53,9 @@ The dashboard can prepare **up to two visible cameras** with sound muted. A badg
 
 You need a Mac with Xcode and iOS support, Node.js 18 or newer, npm, Ruby, Bundler and a signing team for a physical device. The deployment target is iOS 15. The setup helper prompts in Portuguese.
 
-1. [Download and extract the source](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/archive/refs/heads/enhanced.zip), or clone this fork. Open Terminal in the project directory.
+1. [Download and extract the source](https://github.com/akamind/frigate-viewer-enhanced-for-iphone/archive/refs/heads/ios/xcode-cloud.zip), or clone this fork. Open Terminal in the project directory.
 2. Run `zsh ./Preparar-iPhone.command` to check Xcode, install dependencies, run Jest and open the workspace. For manual setup, follow [the build guide](docs/BUILD.md).
-3. In `ios/FrigateViewer.xcworkspace`, select the **FrigateViewer** target and open **Signing & Capabilities**. Select your team, enable automatic signing and replace `org.example.frigateviewer.enhanced` with a unique bundle identifier you control.
+3. In `ios/FrigateViewer.xcworkspace`, select the **FrigateViewer** target and open **Signing & Capabilities**. Enable automatic signing. Preserve the signing team and bundle ID for updates. If you are making your own app, use your own team and ID.
 4. Select your iPhone and press **⌘R**. Allow local network access if prompted. Open **Settings**, add your Frigate server and save the settings.
 
 Keep the same team and bundle identifier for future updates. Your App Store installation and its settings remain separate. This source release requires you to build and sign the app yourself.

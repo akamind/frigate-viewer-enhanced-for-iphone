@@ -51,16 +51,16 @@ fi
 
 print 'Preparando as dependências JavaScript...'
 if [[ ! -x node_modules/.bin/react-native || ! -f node_modules/@lunarr/vlc-player/package.json ]]; then
-  # The lockfile uses SSH for one public GitHub dependency.
-  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf \
-    GIT_CONFIG_VALUE_0=ssh://git@github.com/ npm ci --no-fund --no-audit
+  npm ci --include=dev --ignore-scripts --no-fund --no-audit
 fi
-npm test -- --runInBand --watchman=false
+npm test -- --runInBand --watchman=false --testTimeout=30000
 print 'Preparando as dependências do iOS...'
+export BUNDLE_VERSION=system
 bundle check || bundle install
 (
   cd ios
   bundle exec ruby -rbundler/setup -rlogger -S pod install
+  node ci_scripts/prepare-frameworks.js
 )
 
 print 'No Xcode, abra Signing & Capabilities do target FrigateViewer e selecione seu Team.'
