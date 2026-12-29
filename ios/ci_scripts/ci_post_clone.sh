@@ -31,16 +31,33 @@ step toolchain
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export BUNDLE_VERSION=system COCOAPODS_DISABLE_STATS=1
 if [[ "$cloud" == 1 ]]; then
+  # The node@22 Homebrew bottle can reference a different libsimdjson
+  # from the one on the build image. Use the self-contained Node release.
+  step node-runtime
+  arch=$(uname -m)
+  case "$arch" in
+    arm64) digest=3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b ;;
+    x86_64) arch=x64; digest=c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741 ;;
+    *) die "Unsupported build CPU: $arch" ;;
+  esac
+  version=v22.24.0
+  node_prefix=$(mktemp -d "${CI_WORKSPACE_PATH:-${TMPDIR:-/tmp}}/frigate-node.XXXXXXXX")
+  curl -fsSL --proto '=https' --retry 2 --max-time 120 \
+    "https://nodejs.org/dist/$version/node-$version-darwin-$arch.tar.gz" -o "$node_prefix/node.tar.gz"
+  (cd "$node_prefix" && printf '%s  node.tar.gz\n' "$digest" | shasum -a 256 -c -)
+  tar -xzf "$node_prefix/node.tar.gz" -C "$node_prefix" --strip-components=1
+  export PATH="$node_prefix/bin:$PATH"
+  [[ "$(node --version)" == "$version" ]] || die 'Incorrect Node release.'
+  step ruby-runtime
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-  node_prefix=$(brew --prefix node@22)
   ruby_prefix=$(brew --prefix ruby@3.3)
-  if [[ ! -x "$node_prefix/bin/node" ]]; then brew install node@22; fi
   if [[ ! -x "$ruby_prefix/bin/ruby" ]]; then brew install ruby@3.3; fi
-  export PATH="$node_prefix/bin:$ruby_prefix/bin:$PATH"
+  export PATH="$ruby_prefix/bin:$PATH"
 else
   export PATH="/opt/homebrew/opt/ruby/bin:/usr/local/opt/ruby/bin:$PATH"
 fi
-node -e 'if (+process.versions.node.split(".")[0] < 18) process.exit(1)' || die 'Install Node.js 18 or later.'
+step toolchain
+node -e 'if (+process.versions.node.split(".")[0] < 18) process.exit(1)' || die 'Node.js 18 or newer must be able to start.'
 node --version
 npm --version
 ruby --version
