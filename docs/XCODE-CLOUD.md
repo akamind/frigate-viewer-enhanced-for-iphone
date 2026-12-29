@@ -24,7 +24,7 @@ O fluxo de iPhone usa o workspace `ios/FrigateViewer.xcworkspace` e o esquema co
 
 ## Manutenção
 
-- A Apple fornece `CI_TEAM_ID` e gerencia a assinatura. O script grava a equipe em `ios/Signing.local.xcconfig`, ignorado pelo Git. Mantenha chaves, perfis e configurações pessoais fora do repositório.
+- A Apple gerencia a assinatura do Xcode Cloud. Apenas no Mac, o script grava a equipe de `TEAM_ID` em `ios/Signing.local.xcconfig`, ignorado pelo Git. Mantenha chaves, perfis e configurações pessoais fora do repositório.
 - O pós-clone instala Node 22 e Ruby 3.3 pelo Homebrew no ambiente temporário da Apple. Usa os arquivos de dependências do npm, do Bundler e do CocoaPods. Em caso de divergência, revise as alterações no Mac e atualize os locks na mesma alteração de código.
 - O pós-build confere recursos e frameworks do archive. Os símbolos do Hermes vêm do artefato oficial de Release. O script confere a integridade e os identificadores arm64 antes de copiar. Ao atualizar o React Native, revise a versão, o SHA-256 e o UUID em `ios/ci_scripts/hermes-symbols.sh`. Uma falha nessa etapa gera um aviso de diagnóstico.
 - O TestFlight usa o número atribuído pelo Xcode Cloud. Confira o contador antes de alternar entre envios locais e na nuvem.

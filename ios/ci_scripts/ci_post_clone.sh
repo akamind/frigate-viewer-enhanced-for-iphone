@@ -15,15 +15,22 @@ if [[ "${CI_XCODEBUILD_ACTION:-}" == archive && "${CI_BUILD_NUMBER:-}" =~ ^[012]
   echo 'warning: Build 2 of version 1.1.0 already exists. Use a free number of 3 or higher for TestFlight.' >&2
 fi
 step signing
-team="${CI_TEAM_ID:-${TEAM_ID:-}}"
-[[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die 'Select a signing team or pass TEAM_ID for local setup.'
 [[ ! -L ios/Signing.local.xcconfig && ! -L ios/.xcode.env.local ]] || die 'Unexpected symlink in local configuration.'
-(umask 077; printf 'DEVELOPMENT_TEAM = %s\n' "$team" > ios/Signing.local.xcconfig)
+cloud=0
+case "${CI_XCODE_CLOUD:-}" in [Tt][Rr][Uu][Ee]|1|YES) cloud=1 ;; esac
+if [[ -n "${CI_PRIMARY_REPOSITORY_PATH:-}" && -n "${CI_WORKFLOW_ID:-}" ]]; then cloud=1; fi
+if [[ "$cloud" == 1 ]]; then
+  # Let the service select its own signing team. A local override is unnecessary.
+  echo 'Using automatic signing in Xcode Cloud.'
+else
+  [[ "${TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]] || die 'Pass TEAM_ID for local setup.'
+  (umask 077; printf 'DEVELOPMENT_TEAM = %s\n' "$TEAM_ID" > ios/Signing.local.xcconfig)
+fi
 
 step toolchain
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export BUNDLE_VERSION=system COCOAPODS_DISABLE_STATS=1
-if [[ "${CI_XCODE_CLOUD:-}" == TRUE || "${CI_XCODE_CLOUD:-}" == true || "${CI_XCODE_CLOUD:-}" == 1 ]]; then
+if [[ "$cloud" == 1 ]]; then
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
   node_prefix=$(brew --prefix node@22)
   ruby_prefix=$(brew --prefix ruby@3.3)
