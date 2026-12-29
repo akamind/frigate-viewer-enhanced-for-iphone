@@ -72,7 +72,13 @@ step Bundler
 bundle check || bundle install --jobs 2 --retry 2
 step CocoaPods
 cd ios
-bundle exec ruby -rbundler/setup -rlogger -S pod install --deployment
+# Yoga's local podspec generates a header list from the checkout. The lockfile
+# records the Cloud runner's result. Local Macs can regenerate this metadata.
+if [[ "$cloud" == 1 ]]; then
+  bundle exec ruby -rbundler/setup -rlogger -S pod install --deployment
+else
+  bundle exec ruby -rbundler/setup -rlogger -S pod install
+fi
 step frameworks
 grep -q 'hermes-engine/Pre-built' Pods/Manifest.lock || die 'Expected the prebuilt Hermes framework.'
 node ci_scripts/prepare-frameworks.js
