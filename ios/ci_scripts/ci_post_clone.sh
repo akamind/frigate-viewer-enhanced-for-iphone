@@ -1,39 +1,55 @@
 #!/bin/bash
 # Shared preparation for Xcode Cloud and a fresh macOS checkout.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
-die() { echo "$*" >&2; exit 1; }
+stage=checkout
+trap 'rc=$?; printf "error: post-clone %s failed (line %s, exit %s)\n" "$stage" "$LINENO" "$rc" >&2; exit "$rc"' ERR
+step() { stage=$1; printf 'FrigateViewer · %s\n' "$stage"; }
+die() { echo "error: post-clone $stage — $*" >&2; exit 1; }
+cd "${CI_PRIMARY_REPOSITORY_PATH:-$(dirname "$0")/../..}"
 [[ "$(uname -s)" == Darwin ]] || die 'This workspace requires macOS and Xcode.'
 [[ -f ios/FrigateViewer.xcworkspace/contents.xcworkspacedata && -f package-lock.json ]] || die 'Incomplete checkout.'
 [[ -z "${CI_BUNDLE_ID:-}" || "$CI_BUNDLE_ID" == net.akamind.frigatelocal ]] || die 'Unexpected product selected in Xcode Cloud.'
-[[ -z "${CI_XCODE_SCHEME:-}" || "$CI_XCODE_SCHEME" == FrigateViewer ]] || die 'Select the FrigateViewer scheme.'
-if [[ "${CI_XCODEBUILD_ACTION:-}" == archive ]]; then
-  [[ "${CI_BUILD_NUMBER:-}" =~ ^[0-9]+$ && "$CI_BUILD_NUMBER" -ge 3 ]] || die 'Select a free Next Build Number of 3 or higher in Xcode Cloud settings.'
+# Xcode resolves the selected scheme. Dependencies are shared by all actions.
+# Check the actual app identifier again in ci_post_xcodebuild.sh for archives.
+if [[ "${CI_XCODEBUILD_ACTION:-}" == archive && "${CI_BUILD_NUMBER:-}" =~ ^[012]$ ]]; then
+  echo 'warning: Build 2 of version 1.1.0 already exists. Use a free number of 3 or higher for TestFlight.' >&2
 fi
+step signing
 team="${CI_TEAM_ID:-${TEAM_ID:-}}"
 [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die 'Select a signing team or pass TEAM_ID for local setup.'
 [[ ! -L ios/Signing.local.xcconfig && ! -L ios/.xcode.env.local ]] || die 'Unexpected symlink in local configuration.'
 (umask 077; printf 'DEVELOPMENT_TEAM = %s\n' "$team" > ios/Signing.local.xcconfig)
 
+step toolchain
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export BUNDLE_VERSION=system COCOAPODS_DISABLE_STATS=1
 if [[ "${CI_XCODE_CLOUD:-}" == TRUE || "${CI_XCODE_CLOUD:-}" == true || "${CI_XCODE_CLOUD:-}" == 1 ]]; then
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-  brew install node@22 ruby@3.3
-  export PATH="$(brew --prefix node@22)/bin:$(brew --prefix ruby@3.3)/bin:$PATH"
+  node_prefix=$(brew --prefix node@22)
+  ruby_prefix=$(brew --prefix ruby@3.3)
+  if [[ ! -x "$node_prefix/bin/node" ]]; then brew install node@22; fi
+  if [[ ! -x "$ruby_prefix/bin/ruby" ]]; then brew install ruby@3.3; fi
+  export PATH="$node_prefix/bin:$ruby_prefix/bin:$PATH"
 else
   export PATH="/opt/homebrew/opt/ruby/bin:/usr/local/opt/ruby/bin:$PATH"
 fi
 node -e 'if (+process.versions.node.split(".")[0] < 18) process.exit(1)' || die 'Install Node.js 18 or later.'
 node --version
+npm --version
 ruby --version
 bundle --version
+step npm
 npm ci --include=dev --ignore-scripts --no-fund --no-audit --prefer-offline
+step Jest
 CI=1 npm test -- --runInBand --watchman=false --testTimeout=30000
+step TypeScript
 ./node_modules/.bin/tsc --noEmit
+step Bundler
 bundle check || bundle install --jobs 2 --retry 2
+step CocoaPods
 cd ios
 bundle exec ruby -rbundler/setup -rlogger -S pod install --deployment
+step frameworks
 grep -q 'hermes-engine/Pre-built' Pods/Manifest.lock || die 'Expected the prebuilt Hermes framework.'
 node ci_scripts/prepare-frameworks.js
 # Later Xcode phases get a fresh shell, including the Hermes Release phase.
